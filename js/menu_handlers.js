@@ -530,9 +530,10 @@ function setupSteppers() {
                 input.value = Math.max(min, Math.min(max, val)).toFixed(2);
             } else {
                 let val = parseInt(input.value) || 0;
+                const baseStep = Math.max(1, parseInt(input.getAttribute('step')) || 1);
                 const min = input.hasAttribute('min') ? parseInt(input.getAttribute('min')) : -Infinity;
                 const max = input.hasAttribute('max') ? parseInt(input.getAttribute('max')) : Infinity;
-                input.value = Math.max(min, Math.min(max, val + (delta * stepMod)));
+                input.value = Math.max(min, Math.min(max, val + (delta * baseStep * stepMod)));
             }
             input.dispatchEvent(new Event('input'));
             input.dispatchEvent(new Event('change'));
@@ -960,7 +961,7 @@ export async function saveRecentFile(name, handle) {
         const paletteId = getActivePaletteId() || null;
         let game = '';
         if (state.tmpData && state.tmpData.header) {
-            game = state.tmpData.header.cx === 48 ? 'TS' : 'RA2';
+            game = TmpTsFile.getProfileLabel(state.tmpData.header.cx, state.tmpData.header.cy);
         }
         store.add({ name, handle, paletteId, game, timestamp: Date.now() });
 
@@ -1443,7 +1444,8 @@ function updatePredefinedZDataMenu() {
         }
         menuRoot.classList.remove('disabled');
 
-        const gt = state.gameType || 'ts';
+        const isCustom = state.gameType === 'custom' || !((state.cx === 48 && state.cy === 24) || (state.cx === 60 && state.cy === 30));
+        const gt = TmpTsFile.prefersTsStyle(state.cx, state.cy) ? 'ts' : 'ra2';
         const dataObj = PREDEFINED_ZDATA[gt];
         if (!dataObj || Object.keys(dataObj).length === 0) {
             d.innerHTML = '<div class="pal-menu-section-label" style="text-align:center;">No pre-defined Z-Data</div>';
@@ -1452,7 +1454,7 @@ function updatePredefinedZDataMenu() {
 
         let html = '';
         
-        // Sort keys. Remember 21,22 are BASE CELDA. The rest are EXTRA DATA.
+        // Sort keys. Remember 21,22 are BASE CELL. The rest are EXTRA DATA.
         const keys = Object.keys(dataObj).map(Number).sort((a,b)=>a-b);
         const baseKeys = keys.filter(k => k === 21 || k === 22);
         const extraKeys = keys.filter(k => k !== 21 && k !== 22);
@@ -1474,7 +1476,8 @@ function updatePredefinedZDataMenu() {
             html += `<div class="pal-menu-section-label header-data" style="margin-top:0;">${t('lbl_cell_caps')}</div>`;
             html += '<div style="display:flex; flex-wrap:wrap; gap:8px; padding:0 12px; margin-bottom:12px; align-items:center;">';
             for(let k of baseKeys) {
-                html += `<img src="${dataObj[k]}" style="width:auto; height:auto; max-height:80px; border:1px solid #444; border-radius:2px; cursor:pointer; image-rendering:pixelated; object-fit:contain;" onclick="applyPredefinedZData('${gt}', ${k}, 'base')" onmouseover="this.style.borderColor='#00ffaa'" onmouseout="this.style.borderColor='#444'" title="Index ${k}">`;
+                const imgSrc = isCustom ? (TmpTsFile.buildCellZPreviewUri(state.cx, state.cy, k === 22) || dataObj[k]) : dataObj[k];
+                html += `<img src="${imgSrc}" style="width:auto; height:auto; max-height:80px; border:1px solid #444; border-radius:2px; cursor:pointer; image-rendering:pixelated; object-fit:contain;" onclick="applyPredefinedZData('${gt}', ${k}, 'base')" onmouseover="this.style.borderColor='#00ffaa'" onmouseout="this.style.borderColor='#444'" title="Index ${k}">`;
             }
             html += '</div>';
         }
@@ -1504,7 +1507,7 @@ function recomputeTileStateBounds(t) {
     const h = t.tileHeader;
     if (!h) return;
 
-    const mult = (state.gameType === 'ra2') ? 1.25 : 1.0;
+    const mult = (state.cy || 30) / 2;
     const dx = h.x;
     const dy = h.y - (h.height || 0) * mult;
     let minX = dx, minY = dy;
@@ -1553,21 +1556,73 @@ window.recomputeTileStateBounds = recomputeTileStateBounds;
 
 window.applyPredefinedZData = function(game, idx, targetType) {
     if (!state.tmpData || !state.tiles.length || !state.tileSelection.size) return;
-    
-    const b64 = PREDEFINED_ZDATA[game][idx];
+
+    const isCustom = state.gameType === 'custom' || !((state.cx === 48 && state.cy === 24) || (state.cx === 60 && state.cy === 30));
+
+    // Dynamically generate exact native-resolution cell diamond Z-Data for custom cell sizes
+    if (targetType === 'base' && isCustom && (idx === 21 || idx === 22)) {
+        const zBuffer = TmpTsFile.generateCellZRect(state.cx, state.cy, idx === 22);
+        pushHistory(Array.from(state.tileSelection));
+        state.tileSelection.forEach(tileIndex => {
+            const tile = state.tiles[tileIndex];
+            if (!tile) return;
+            const isBaseTarget = state.bondSelection || state.subSelection.has(`${tileIndex}_base`);
+            if (!isBaseTarget) return;
+            const expectedSize = state.cx * state.cy;
+            if (!tile.zData || tile.zData.length !== expectedSize) {
+                tile.zData = new Uint8Array(expectedSize);
+            }
+            tile.zData.set(zBuffer);
+            if (tile.tileHeader) {
+                tile.tileHeader.has_z_data = true;
+            }
+            tile._v = (tile._v || 0) + 1;
+        });
+        closeAllMenus();
+        if (window.recomputeWorldBoundsFromState) window.recomputeWorldBoundsFromState();
+        renderCanvas();
+        if (typeof updateTileProperties === 'function') updateTileProperties();
+        if (window.updateTilesList) window.updateTilesList();
+        return;
+    }
+
+    const b64 = PREDEFINED_ZDATA[game] && PREDEFINED_ZDATA[game][idx];
     if (!b64) return;
     
     const img = new Image();
     img.onload = () => {
+        let outW = img.width;
+        let outH = img.height;
+        if (targetType === 'extra' && isCustom && state.cx > 0) {
+            const refCx = game === 'ts' ? 48 : 60;
+            const scale = state.cx / refCx;
+            if (Math.abs(scale - 1) > 0.001) {
+                const maxEdge = 1024;
+                const maxPixels = 262144;
+                outW = Math.max(1, Math.round(img.width * scale));
+                outH = Math.max(1, Math.round(img.height * scale));
+                if (outW > maxEdge || outH > maxEdge) {
+                    const r = Math.min(maxEdge / outW, maxEdge / outH);
+                    outW = Math.max(1, Math.floor(outW * r));
+                    outH = Math.max(1, Math.floor(outH * r));
+                }
+                if (outW * outH > maxPixels) {
+                    const r = Math.sqrt(maxPixels / (outW * outH));
+                    outW = Math.max(1, Math.floor(outW * r));
+                    outH = Math.max(1, Math.floor(outH * r));
+                }
+            }
+        }
         const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
+        canvas.width = outW;
+        canvas.height = outH;
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        const imgData = ctx.getImageData(0, 0, img.width, img.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 0, 0, outW, outH);
+        const imgData = ctx.getImageData(0, 0, outW, outH);
         const data = imgData.data;
         
-        const zBuffer = new Uint8Array(img.width * img.height);
+        const zBuffer = new Uint8Array(outW * outH);
         for(let i=0; i<zBuffer.length; i++) {
             const r = data[i*4];
             const a = data[i*4+3];
@@ -1612,8 +1667,8 @@ window.applyPredefinedZData = function(game, idx, targetType) {
                     const h = t.tileHeader;
                     if (!h) return;
 
-                    const srcW = img.width;
-                    const srcH = img.height;
+                    const srcW = outW;
+                    const srcH = outH;
                     const srcSize = srcW * srcH;
 
                     // 1. Apply Z-Data buffer and its independent dimensions

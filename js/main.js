@@ -1441,6 +1441,10 @@ async function openNewTmpDialog() {
         }
     }
 
+    if (typeof window.validateNewTmpDialog === 'function') {
+        window.validateNewTmpDialog();
+    }
+
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
 }
@@ -1457,7 +1461,7 @@ async function openOpenTmpDialog() {
 
     if (typeof resetImportState === 'function') resetImportState();
     if (typeof syncImporterPalette === 'function') syncImporterPalette(state.palette);
-    
+
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
 }
@@ -1480,27 +1484,114 @@ function initNewTmpDialog() {
 
     if (btnCancel) btnCancel.onclick = close;
 
+    const customWrap = document.getElementById('newTmpCustomSizeWrap');
+    const customWIn = document.getElementById('newTmpCustomW');
+    const customHIn = document.getElementById('newTmpCustomH');
+    const blocksXIn = document.getElementById('newTmpBlocksX');
+    const blocksYIn = document.getElementById('newTmpBlocksY');
+    const sizeErrEl = document.getElementById('newTmpSizeError');
+    const profileRadios = dialog.querySelectorAll('input[name="newTmpProfile"]');
+
+    const getSelectedNewTmpDims = () => {
+        const bx = parseInt(blocksXIn?.value, 10);
+        const by = parseInt(blocksYIn?.value, 10);
+        const profile = dialog.querySelector('input[name="newTmpProfile"]:checked')?.value || 'ra2';
+        let tileW = profile === 'ra2' ? 60 : 48;
+        let tileH = profile === 'ra2' ? 30 : 24;
+        if (profile === 'custom') {
+            tileW = parseInt(customWIn?.value, 10);
+            tileH = parseInt(customHIn?.value, 10);
+        }
+        return { bx, by, profile, tileW, tileH };
+    };
+
+    const validateNewTmpDialog = () => {
+        const { bx, by, profile, tileW, tileH } = getSelectedNewTmpDims();
+        if (customWrap) customWrap.style.display = (profile === 'custom') ? 'block' : 'none';
+
+        let errMsg = '';
+        if (!Number.isInteger(bx) || bx < 1 || bx > 512 || !Number.isInteger(by) || by < 1 || by > 512 || (bx * by) > 65536) {
+            errMsg = t('err_tmp_canvas_limit');
+        } else if (profile === 'custom' && !TmpTsFile.isValidIsometricSize(tileW, tileH)) {
+            errMsg = t('err_custom_tmp_size');
+        } else {
+            const span = bx + by;
+            const estW = Math.floor(tileW / 2) * span;
+            const estH = Math.floor(tileH / 2) * span;
+            if (estW > 8192 || estH > 8192 || (estW * estH) > 16777216) {
+                errMsg = t('err_tmp_canvas_limit');
+            }
+        }
+
+        if (sizeErrEl) {
+            sizeErrEl.textContent = errMsg;
+            sizeErrEl.style.display = errMsg ? 'block' : 'none';
+        }
+
+        const hasPalette = Boolean(window.tempNewTmpPalette && window.tempNewTmpPalette.length === 256);
+        const canCreate = hasPalette && !errMsg;
+        if (btnCreate) {
+            btnCreate.disabled = !canCreate;
+            if (canCreate) {
+                btnCreate.removeAttribute('disabled');
+                btnCreate.style.opacity = '1';
+                btnCreate.style.cursor = 'pointer';
+                btnCreate.style.pointerEvents = 'auto';
+            } else {
+                btnCreate.setAttribute('disabled', 'true');
+                btnCreate.style.opacity = '0.5';
+                btnCreate.style.cursor = 'not-allowed';
+                btnCreate.style.pointerEvents = 'none';
+            }
+        }
+        return canCreate;
+    };
+    window.validateNewTmpDialog = validateNewTmpDialog;
+
+    if (customWIn && customHIn) {
+        const syncHeightFromWidth = () => {
+            const w = parseInt(customWIn.value, 10);
+            if (Number.isInteger(w) && w >= TmpTsFile.MIN_ISO_WIDTH && w <= TmpTsFile.MAX_ISO_WIDTH && (w % 4) === 0) {
+                customHIn.value = String(w / 2);
+            }
+            validateNewTmpDialog();
+        };
+        const syncWidthFromHeight = () => {
+            const h = parseInt(customHIn.value, 10);
+            if (Number.isInteger(h) && h >= TmpTsFile.MIN_ISO_HEIGHT && h <= TmpTsFile.MAX_ISO_HEIGHT && (h % 2) === 0) {
+                customWIn.value = String(h * 2);
+            }
+            validateNewTmpDialog();
+        };
+        customWIn.addEventListener('input', syncHeightFromWidth);
+        customWIn.addEventListener('change', syncHeightFromWidth);
+        customHIn.addEventListener('input', syncWidthFromHeight);
+        customHIn.addEventListener('change', syncWidthFromHeight);
+    }
+
+    profileRadios.forEach((r) => r.addEventListener('change', validateNewTmpDialog));
+    if (blocksXIn) {
+        blocksXIn.addEventListener('input', validateNewTmpDialog);
+        blocksXIn.addEventListener('change', validateNewTmpDialog);
+    }
+    if (blocksYIn) {
+        blocksYIn.addEventListener('input', validateNewTmpDialog);
+        blocksYIn.addEventListener('change', validateNewTmpDialog);
+    }
+
     if (btnCreate) {
         btnCreate.onclick = async () => {
-            const bx = parseInt(document.getElementById('newTmpBlocksX').value) || 1;
-            const by = parseInt(document.getElementById('newTmpBlocksY').value) || 1;
-            const profile = document.querySelector('input[name="newTmpProfile"]:checked')?.value || 'ra2';
-
-            const tileW = profile === 'ra2' ? 60 : 48;
-            const tileH = profile === 'ra2' ? 30 : 24;
-
-            const totalW = bx * tileW;
-            const totalH = by * tileH;
+            if (!validateNewTmpDialog()) return;
+            const { bx, by, tileW, tileH } = getSelectedNewTmpDims();
 
             const confirmed = true;
             // Redundant confirmation removed because it opens in a new tab now
 
             if (confirmed) {
                 // Update global state immediately before creation
-                const isTS = (profile === 'ts');
                 state.cx = tileW;
                 state.cy = tileH;
-                state.gameType = isTS ? 'ts' : 'ra2';
+                state.gameType = TmpTsFile.getGameType(tileW, tileH);
 
                 // Use selected palette or fallback to current state palette if valid
                 const finalPal = window.tempNewTmpPalette || (state.palette && state.palette.length === 256 && state.palette[0] !== null ? state.palette.map(c => c ? { ...c } : null) : null);

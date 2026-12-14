@@ -526,8 +526,10 @@ function renderTabs() {
         tabEl.draggable = true;
         
         const gType = isActive ? state.gameType : tab.gameType;
+        const tabCx = isActive ? state.cx : tab.cx;
+        const tabCy = isActive ? state.cy : tab.cy;
         const displayName = tab.idName; 
-        const suffix = gType === 'ts' ? ' (TS)' : ' (RA2)';
+        const suffix = gType === 'ts' ? ' (TS)' : (gType === 'ra2' ? ' (RA2)' : ` (${tabCx || 60}×${tabCy || 30})`);
         const finalDisplayName = (hasData || isNew) ? `${displayName}${suffix}` : '';
         tabEl.title = finalDisplayName; 
 
@@ -620,7 +622,9 @@ function renderTabList() {
         if (filter && !tabNameForFilter.toLowerCase().includes(filter)) return;
 
         const gType = isActive ? state.gameType : tab.gameType;
-        const suffix = gType === 'ts' ? ' (TS)' : ' (RA2)';
+        const tabCx = isActive ? state.cx : tab.cx;
+        const tabCy = isActive ? state.cy : tab.cy;
+        const suffix = gType === 'ts' ? ' (TS)' : (gType === 'ra2' ? ' (RA2)' : ` (${tabCx || 60}×${tabCy || 30})`);
         const fullTitle = `${tabNameForFilter}${suffix}`;
 
         const isDirty = isActive ? state.hasChanges : tab.hasChanges;

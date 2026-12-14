@@ -1233,14 +1233,18 @@ function refreshAllPaletteMenus() {
 
             updatePaletteSelectorUI('menuItemNewPalettes', node);
 
-            // Enable Create Button
-            const btnCreate = document.getElementById('btnCreateNewTmp');
-            if (btnCreate) {
-                btnCreate.disabled = false;
-                btnCreate.removeAttribute('disabled');
-                btnCreate.style.opacity = '1';
-                btnCreate.style.cursor = 'pointer';
-                btnCreate.style.pointerEvents = 'auto';
+            // Enable Create Button (re-evaluating custom cell dimensions if active)
+            if (typeof window.validateNewTmpDialog === 'function') {
+                window.validateNewTmpDialog();
+            } else {
+                const btnCreate = document.getElementById('btnCreateNewTmp');
+                if (btnCreate) {
+                    btnCreate.disabled = false;
+                    btnCreate.removeAttribute('disabled');
+                    btnCreate.style.opacity = '1';
+                    btnCreate.style.cursor = 'pointer';
+                    btnCreate.style.pointerEvents = 'auto';
+                }
             }
         }
     });

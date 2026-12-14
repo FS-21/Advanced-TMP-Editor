@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const APP_VERSION = 'v2.1.3';</script>
+    <script>const APP_VERSION = 'v2.1.4';</script>
     <script>
         window.CnCReloadedMode = true;
         document.addEventListener("DOMContentLoaded", () => {
@@ -1789,8 +1789,43 @@
                                 <input type="radio" name="newTmpProfile" value="ts">
                                 <span data-i18n="prof_ts">Tiberian Sun (48 x 24)</span>
                             </label>
+                            <label
+                                style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 11px;">
+                                <input type="radio" name="newTmpProfile" value="custom">
+                                <span data-i18n="prof_custom">Custom Isometric (2:1)</span>
+                            </label>
                         </div>
                     </div>
+
+                    <div id="newTmpCustomSizeWrap" style="display: none; margin-bottom: 12px; background: rgba(0,0,0,0.18); padding: 10px; border-radius: 4px; border: 1px solid var(--border);">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                            <div>
+                                <label
+                                    style="display:block; margin-bottom:4px; color: var(--accent); font-size:11px; text-transform:uppercase;"
+                                    data-i18n="lbl_cell_width">Cell Width (pixels)</label>
+                                <div class="input-stepper">
+                                    <button type="button" class="step-btn">-</button>
+                                    <input type="number" id="newTmpCustomW" class="input-dark input-step" value="96" min="4" max="4096" step="4">
+                                    <button type="button" class="step-btn">+</button>
+                                </div>
+                            </div>
+                            <div>
+                                <label
+                                    style="display:block; margin-bottom:4px; color: var(--accent); font-size:11px; text-transform:uppercase;"
+                                    data-i18n="lbl_cell_height">Cell Height (pixels)</label>
+                                <div class="input-stepper">
+                                    <button type="button" class="step-btn">-</button>
+                                    <input type="number" id="newTmpCustomH" class="input-dark input-step" value="48" min="2" max="2048" step="2">
+                                    <button type="button" class="step-btn">+</button>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="newTmpCustomHint" style="color: #94a3b8; font-size: 10px; margin: 8px 0 0; line-height: 1.4;"
+                            data-i18n="msg_custom_tmp_size_hint">
+                            Valid 2:1 isometric diamond sizes: 4×2 to 4096×2048 (width multiple of 4, height = width / 2; for example 96×48 or 120×60).
+                        </p>
+                    </div>
+                    <div id="newTmpSizeError" style="display:none; color:#ff6b6b; font-size:11px; margin-bottom:10px; line-height:1.35;"></div>
 
                     <div
                         style="background: rgba(0, 255, 170, 0.05); padding: 10px; border-radius: 4px; border: 1px dashed rgba(0, 255, 170, 0.2); margin-top: 10px;">
@@ -2599,7 +2634,7 @@
                     <h3 style="color: var(--accent); margin: 0; font-size: 16px; letter-spacing: 1px; font-family: monospace;" data-i18n="dlg_about_title">
                         ABOUT ADVANCED TMP EDITOR
                     </h3>
-                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.1.3</span>
+                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.1.4</span>
                 </div>
                 <div style="font-size: 12px; color: #a0aec0; margin-top: 4px; font-family: monospace;" data-i18n="lbl_about_subtitle">
                     Advanced TMP Tile Set Editor for Tiberian Sun &amp; Red Alert 2

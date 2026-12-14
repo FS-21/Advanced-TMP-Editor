@@ -3058,8 +3058,8 @@ export async function generateExportDataFromSelection(mode) {
         
         if (state.tileSelection.size === 0 && !isTotal) return null;
 
-        const baseW = state.gameType === 'ts' ? 48 : 60;
-        const baseH = state.gameType === 'ts' ? 24 : 30;
+        const baseW = state.cx || (state.gameType === 'ts' ? 48 : 60);
+        const baseH = state.cy || (state.gameType === 'ts' ? 24 : 30);
 
         let minX = Infinity, minY = Infinity;
         let maxX = -Infinity, maxY = -Infinity;
@@ -3349,8 +3349,8 @@ export async function copySelectedTiles(mode = 'full') {
                         if (dist < minDist) { minDist = dist; whiteIdx = x; }
                     }
                 }
-                const baseW = state.gameType === 'ts' ? 48 : 60;
-                const baseH = state.gameType === 'ts' ? 24 : 30;
+                const baseW = state.cx || (state.gameType === 'ts' ? 48 : 60);
+                const baseH = state.cy || (state.gameType === 'ts' ? 24 : 30);
 
                 if (copy.data) {
                     for (let i=0; i<copy.data.length; i++) {
@@ -3388,6 +3388,8 @@ export async function copySelectedTiles(mode = 'full') {
             mode,
             count: tilesToCopy.length,
             gameType: state.gameType,
+            cx: state.cx,
+            cy: state.cy,
             v: Date.now()
         };
 
@@ -3691,9 +3693,16 @@ export async function pasteTiles(isForced = false, mode = 'full', forceInternalR
             return;
         }
 
-        // Cross-game check
-        if (state.tileClipboardMetadata?.gameType && state.tileClipboardMetadata.gameType !== state.gameType) {
-            showPasteNotification(t('msg_cross_game_paste_blocked').replace('{{details}}', `${state.tileClipboardMetadata.gameType.toUpperCase()} -> ${state.gameType.toUpperCase()}`));
+        // Cross-game / cell dimension check
+        const clipMeta = state.tileClipboardMetadata;
+        const clipDimMismatch = Boolean(clipMeta && clipMeta.cx && clipMeta.cy && (clipMeta.cx !== state.cx || clipMeta.cy !== state.cy));
+        const clipGameMismatch = Boolean(clipMeta && !clipMeta.cx && clipMeta.gameType && clipMeta.gameType !== state.gameType);
+        if (clipDimMismatch || clipGameMismatch) {
+            const srcLabel = (clipMeta.cx && clipMeta.cy)
+                ? TmpTsFile.getProfileLabel(clipMeta.cx, clipMeta.cy)
+                : String(clipMeta.gameType || '').toUpperCase();
+            const dstLabel = TmpTsFile.getProfileLabel(state.cx, state.cy);
+            showPasteNotification(t('msg_cross_game_paste_blocked').replace('{{details}}', `${srcLabel} -> ${dstLabel}`));
             return;
         }
 
@@ -3798,8 +3807,8 @@ export async function processSystemImagePaste(input, mode, isForced) {
 
         // Dimension Safety Checks
         if (mode.includes('cell')) {
-            const requiredW = state.gameType === 'ts' ? 48 : 60;
-            const requiredH = state.gameType === 'ts' ? 24 : 30;
+            const requiredW = state.cx || (state.gameType === 'ts' ? 48 : 60);
+            const requiredH = state.cy || (state.gameType === 'ts' ? 24 : 30);
             if (width !== requiredW || height !== requiredH) {
                 showPasteNotification(t('msg_err_paste_dims')
                     .replace('{{width}}', width).replace('{{height}}', height)
@@ -4056,8 +4065,8 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
             });
         }
 
-        const baseW = state.gameType === 'ts' ? 48 : 60;
-        const baseH = state.gameType === 'ts' ? 24 : 30;
+        const baseW = state.cx || (state.gameType === 'ts' ? 48 : 60);
+        const baseH = state.cy || (state.gameType === 'ts' ? 24 : 30);
         const workSet = isTotal ? state.tiles.map((_, i) => i) : targets;
 
         // --- TWO-PASS "GREEN MASK" DISPATCH ---
@@ -4332,8 +4341,8 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
         });
     } else {
         // Create NEW tile
-        const tW = state.gameType === 'ts' ? 48 : 60;
-        const tH = state.gameType === 'ts' ? 24 : 30;
+        const tW = state.cx || (state.gameType === 'ts' ? 48 : 60);
+        const tH = state.cy || (state.gameType === 'ts' ? 24 : 30);
         const newTile = {
             id: generateId(),
             name: `Tile ${state.tiles.length}`,
@@ -4596,9 +4605,12 @@ export function pasteIntoSelectedTiles() {
 
     if (!state.tileClipboard || state.tileClipboard.length === 0) return;
 
-    // RULE: Strict game-type check
-    if (state.tileClipboardMetadata?.gameType && state.tileClipboardMetadata.gameType !== state.gameType) {
-        console.warn(`[PasteInto] Cross-game paste ignored.`);
+    // RULE: Strict cell-size / game-type check
+    const piMeta = state.tileClipboardMetadata;
+    const piDimMismatch = Boolean(piMeta && piMeta.cx && piMeta.cy && (piMeta.cx !== state.cx || piMeta.cy !== state.cy));
+    const piGameMismatch = Boolean(piMeta && !piMeta.cx && piMeta.gameType && piMeta.gameType !== state.gameType);
+    if (piDimMismatch || piGameMismatch) {
+        console.warn(`[PasteInto] Cross-game/cell-size paste ignored.`);
         return;
     }
 
@@ -4779,11 +4791,11 @@ export function pasteTilesAtEnd(mode = 'full') {
             copy.extraZData = null;
             if (copy.tileHeader) copy.tileHeader.has_extra_data = 0;
         } else if (mode === 'only_extra') {
-            const diamW = state.gameType === 'ts' ? 48 : 60;
-            const diamH = state.gameType === 'ts' ? 24 : 30;
-            const diamondSize = (diamW * diamH) / 2;
-            copy.data = new Uint8Array(diamondSize).fill(0);
-            copy.zData = new Uint8Array(diamondSize).fill(0);
+            const diamW = state.cx || (state.gameType === 'ts' ? 48 : 60);
+            const diamH = state.cy || (state.gameType === 'ts' ? 24 : 30);
+            const cellRectSize = diamW * diamH;
+            copy.data = new Uint8Array(cellRectSize).fill(0);
+            copy.zData = new Uint8Array(cellRectSize).fill(0);
         }
         return copy;
     });
@@ -5850,7 +5862,7 @@ window.addEventListener('keydown', (e) => {
     const isInputFocused = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
     if (state.moveMode && state.tileSelection.size > 0 && !isInputFocused) {
         let dx = 0, dy = 0;
-        const step = e.ctrlKey ? (state.cx === 48 ? 4 : 5) : 1;
+        const step = e.ctrlKey ? Math.max(1, Math.round((state.cx || 60) / 12)) : 1;
         if (k === 'arrowleft')  dx = -step;
         if (k === 'arrowright') dx = step;
         if (k === 'arrowup')    dy = -step;
@@ -7313,7 +7325,7 @@ export function updateTileProperties() {
         return;
     }
 
-    const bigStep = (state.cx === 48) ? 4 : 5;
+    const bigStep = Math.max(1, Math.round((state.cx || 60) / 12));
 
     // Detect mixed states for multi-selection
     const isMultiSelection = state.tileSelection.size > 1;
@@ -8087,10 +8099,10 @@ const RA2_Z_DEPTH_MAX = 30;
 export function generateZDataForSelectedTiles(mode = 'vdown') {
     if (state.tileSelection.size === 0) return;
 
-    // Use game-specific depth ranges
-    const gt = state.gameType || 'ts';
-    const zMin = (gt === 'ra2') ? RA2_Z_DEPTH_MIN : TS_Z_DEPTH_MIN;
-    const zMax = (gt === 'ra2') ? RA2_Z_DEPTH_MAX : TS_Z_DEPTH_MAX;
+    // Use game-specific depth ranges (TS multiples like 96x48 follow TS depth defaults)
+    const useTsRange = TmpTsFile.prefersTsStyle(state.cx, state.cy);
+    const zMin = useTsRange ? TS_Z_DEPTH_MIN : RA2_Z_DEPTH_MIN;
+    const zMax = useTsRange ? TS_Z_DEPTH_MAX : RA2_Z_DEPTH_MAX;
     const zRange = zMax - zMin;
 
     const updatedIndices = [];

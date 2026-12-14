@@ -2,6 +2,12 @@ import { state } from './state.js';
 
 export const TRANSLATIONS = {
     "en": {
+        "prof_custom": "Custom Isometric (2:1)",
+        "lbl_cell_width": "Cell Width (pixels)",
+        "lbl_cell_height": "Cell Height (pixels)",
+        "msg_custom_tmp_size_hint": "Valid 2:1 isometric diamond sizes: 4×2 to 4096×2048 (width multiple of 4, height = width / 2; for example 96×48 or 120×60).",
+        "err_custom_tmp_size": "Cell size must be a 2:1 isometric diamond between 4×2 and 4096×2048 (width divisible by 4, height equal to half the width).",
+        "err_tmp_canvas_limit": "Combined grid and cell dimensions exceed the maximum canvas limit (8192×8192, 16 megapixels).",
         "menu_about": "About",
         "menu_about_dialog": "About Advanced TMP Editor...",
         "menu_github_repo": "Official GitHub Repository...",
@@ -552,6 +558,12 @@ export const TRANSLATIONS = {
         "tt_visual_mode": "Visual Mode options"
     },
     "de": {
+        "prof_custom": "Benutzerdefiniert Isometrisch (2:1)",
+        "lbl_cell_width": "Zellenbreite (Pixel)",
+        "lbl_cell_height": "Zellenhöhe (Pixel)",
+        "msg_custom_tmp_size_hint": "Gültige isometrische 2:1-Rautengrößen: 4×2 bis 4096×2048 (Breite ein Vielfaches von 4, Höhe = Breite / 2; zum Beispiel 96×48 oder 120×60).",
+        "err_custom_tmp_size": "Die Zellengröße muss eine isometrische 2:1-Raute zwischen 4×2 und 4096×2048 sein (Breite durch 4 teilbar, Höhe gleich der halben Breite).",
+        "err_tmp_canvas_limit": "Die kombinierten Raster- und Zellenabmessungen überschreiten das maximale Leinwandlimit (8192×8192, 16 Megapixel).",
         "menu_about": "Über",
         "menu_about_dialog": "Über Advanced TMP Editor...",
         "menu_github_repo": "Offizielles GitHub-Repository...",
@@ -1102,6 +1114,12 @@ export const TRANSLATIONS = {
         "tt_unpin_fav": "Von Favoriten entfernen"
     },
     "es": {
+        "prof_custom": "Isométrico personalizado (2:1)",
+        "lbl_cell_width": "Ancho de celda (píxeles)",
+        "lbl_cell_height": "Alto de celda (píxeles)",
+        "msg_custom_tmp_size_hint": "Tamaños válidos de rombo isométrico 2:1: de 4×2 a 4096×2048 (ancho múltiplo de 4, alto = ancho / 2; por ejemplo 96×48 o 120×60).",
+        "err_custom_tmp_size": "El tamaño de celda debe ser un rombo isométrico 2:1 entre 4×2 y 4096×2048 (ancho múltiplo de 4, alto igual a la mitad del ancho).",
+        "err_tmp_canvas_limit": "Las dimensiones combinadas de la cuadrícula y las celdas superan el límite máximo del lienzo (8192×8192, 16 megapíxeles).",
         "menu_about": "Acerca de",
         "menu_about_dialog": "Acerca de Advanced TMP Editor...",
         "menu_github_repo": "Repositorio oficial en GitHub...",
@@ -1653,6 +1671,12 @@ export const TRANSLATIONS = {
         "tt_visual_mode": "Opciones de modo visual"
     },
     "fr": {
+        "prof_custom": "Isométrique personnalisé (2:1)",
+        "lbl_cell_width": "Largeur de cellule (pixels)",
+        "lbl_cell_height": "Hauteur de cellule (pixels)",
+        "msg_custom_tmp_size_hint": "Tailles valides de losange isométrique 2:1 : de 4×2 à 4096×2048 (largeur multiple de 4, hauteur = largeur / 2 ; par exemple 96×48 ou 120×60).",
+        "err_custom_tmp_size": "La taille de cellule doit former un losange isométrique 2:1 entre 4×2 et 4096×2048 (largeur multiple de 4, hauteur égale à la moitié de la largeur).",
+        "err_tmp_canvas_limit": "Les dimensions combinées de la grille et des cellules dépassent la limite maximale du canevas (8192×8192, 16 mégapixels).",
         "menu_about": "À propos",
         "menu_about_dialog": "À propos de Advanced TMP Editor...",
         "menu_github_repo": "Dépôt GitHub officiel...",
@@ -2203,6 +2227,12 @@ export const TRANSLATIONS = {
         "tt_visual_mode": "Options du mode visuel"
     },
     "ru": {
+        "prof_custom": "Пользовательский изометрический (2:1)",
+        "lbl_cell_width": "Ширина ячейки (пиксели)",
+        "lbl_cell_height": "Высота ячейки (пиксели)",
+        "msg_custom_tmp_size_hint": "Допустимые размеры изометрического ромба 2:1: от 4×2 до 4096×2048 (ширина кратна 4, высота = ширина / 2; например, 96×48 или 120×60).",
+        "err_custom_tmp_size": "Размер ячейки должен быть изометрическим ромбом 2:1 от 4×2 до 4096×2048 (ширина кратна 4, высота равна половине ширины).",
+        "err_tmp_canvas_limit": "Совместные размеры сетки и ячеек превышают максимальный предел холста (8192×8192, 16 мегапикселей).",
         "menu_about": "О программе",
         "menu_about_dialog": "О программе Advanced TMP Editor...",
         "menu_github_repo": "Официальный репозиторий GitHub...",
@@ -2753,6 +2783,12 @@ export const TRANSLATIONS = {
         "tt_unpin_fav": "Убрать из избранного"
     },
     "zh-hans": {
+        "prof_custom": "自定义等距 (2:1)",
+        "lbl_cell_width": "单元格宽度（像素）",
+        "lbl_cell_height": "单元格高度（像素）",
+        "msg_custom_tmp_size_hint": "有效的 2:1 等距菱形尺寸：4×2 至 4096×2048（宽度为 4 的倍数，高度 = 宽度 / 2；例如 96×48 或 120×60）。",
+        "err_custom_tmp_size": "单元格尺寸必须为 4×2 至 4096×2048 之间的 2:1 等距菱形（宽度为 4 的倍数，高度等于宽度的一半）。",
+        "err_tmp_canvas_limit": "网格与单元格的组合尺寸超过画布最大限制（8192×8192，1600 万像素）。",
         "menu_about": "关于",
         "menu_about_dialog": "关于 Advanced TMP Editor...",
         "menu_github_repo": "GitHub 官方仓库...",
@@ -3304,6 +3340,12 @@ export const TRANSLATIONS = {
         "tt_mode_placeholders": "切换到结构占位符模式。"
     },
     "zh-hant": {
+        "prof_custom": "自訂等距 (2:1)",
+        "lbl_cell_width": "儲存格寬度（像素）",
+        "lbl_cell_height": "儲存格高度（像素）",
+        "msg_custom_tmp_size_hint": "有效的 2:1 等距菱形尺寸：4×2 至 4096×2048（寬度為 4 的倍數，高度 = 寬度 / 2；例如 96×48 或 120×60）。",
+        "err_custom_tmp_size": "儲存格尺寸必須為 4×2 至 4096×2048 之間的 2:1 等距菱形（寬度須為 4 的倍數，高度須等於寬度的一半）。",
+        "err_tmp_canvas_limit": "網格與儲存格的組合尺寸超出畫布最大限制（8192×8192，1600 萬像素）。",
         "menu_about": "關於",
         "menu_about_dialog": "關於 Advanced TMP Editor...",
         "menu_github_repo": "GitHub 官方儲存庫...",

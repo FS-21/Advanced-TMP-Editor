@@ -4,6 +4,118 @@
  */
 
 export class TmpTsFile {
+    static MIN_ISO_WIDTH = 4;
+    static MAX_ISO_WIDTH = 4096;
+    static MIN_ISO_HEIGHT = 2;
+    static MAX_ISO_HEIGHT = 2048;
+
+    static isValidIsometricSize(cx, cy) {
+        return Number.isInteger(cx)
+            && Number.isInteger(cy)
+            && cx >= TmpTsFile.MIN_ISO_WIDTH
+            && cx <= TmpTsFile.MAX_ISO_WIDTH
+            && (cx % 4) === 0
+            && cy === cx / 2;
+    }
+
+    static getGameType(cx, cy) {
+        if (cx === 48 && cy === 24) return 'ts';
+        if (cx === 60 && cy === 30) return 'ra2';
+        return 'custom';
+    }
+
+    static prefersTsStyle(cx, cy) {
+        if (cx === 48 && cy === 24) return true;
+        if (cx === 60 && cy === 30) return false;
+        return TmpTsFile.isValidIsometricSize(cx, cy) && (cx % 48) === 0 && (cx % 60) !== 0;
+    }
+
+    static getProfileLabel(cx, cy) {
+        if (cx === 48 && cy === 24) return 'TS';
+        if (cx === 60 && cy === 30) return 'RA2';
+        return `${cx}×${cy}`;
+    }
+
+    static computeCellZRow(row, cy, isHalf = false) {
+        if (cy <= 2) return 1;
+        if (cy <= 32) {
+            const full = Math.max(0, Math.min(31, cy - 1 - row));
+            return isHalf ? Math.min(full, Math.floor(cy / 2)) : full;
+        }
+        const lastRow = Math.max(1, cy - 2);
+        const frac = Math.max(0, Math.min(1, (lastRow - row) / lastRow));
+        const full = Math.round(31 * frac);
+        return isHalf ? Math.min(full, 16) : full;
+    }
+
+    static generateCellZRect(cx, cy, isHalf = false) {
+        const rect = new Uint8Array(cx * cy).fill(0);
+        const halfH = Math.floor(cy / 2);
+        let x = Math.floor(cx / 2);
+        let rowW = 0;
+        for (let y = 0; y < cy; y++) {
+            if (y < halfH) {
+                rowW += 4;
+                x -= 2;
+            } else {
+                rowW -= 4;
+                x += 2;
+            }
+            if (rowW <= 0) continue;
+            const zVal = TmpTsFile.computeCellZRow(y, cy, isHalf);
+            const rowBase = y * cx + x;
+            for (let i = 0; i < rowW; i++) {
+                rect[rowBase + i] = zVal;
+            }
+        }
+        return rect;
+    }
+
+    static buildCellZPreviewUri(cx, cy, isHalf = false) {
+        const safeCx = Math.max(4, Number(cx) || 60);
+        const safeCy = Math.max(2, Number(cy) || 30);
+        const pw = safeCx <= 60 ? safeCx : 60;
+        const ph = Math.max(2, Math.floor(pw / 2));
+        const halfW = Math.floor(pw / 2);
+        const halfH = Math.floor(ph / 2);
+        const cv = document.createElement('canvas');
+        cv.width = pw;
+        cv.height = ph;
+        const g = cv.getContext('2d');
+        if (!g) return '';
+        const img = g.createImageData(pw, ph);
+        const data = img.data;
+        for (let i = 0; i < data.length; i += 4) data[i + 3] = 255;
+        const lastRow = Math.max(1, ph - 2);
+        for (let row = 0; row < ph; row++) {
+            const ry = row < halfH ? row : (ph - 2 - row);
+            if (ry < 0) continue;
+            const xOff = halfW - (ry + 1) * 2;
+            const rowW = (ry + 1) * 4;
+            let zVal;
+            if (safeCy <= 32) {
+                const mappedRow = Math.round((row * Math.max(1, safeCy - 2)) / lastRow);
+                zVal = TmpTsFile.computeCellZRow(mappedRow, safeCy, isHalf);
+            } else {
+                const frac = Math.max(0, Math.min(1, (lastRow - row) / lastRow));
+                const full = Math.round(31 * frac);
+                zVal = isHalf ? Math.min(full, 16) : full;
+            }
+            const gray = Math.round((zVal * 255) / 31);
+            for (let j = 0; j < rowW; j++) {
+                const px = xOff + j;
+                if (px < 0 || px >= pw) continue;
+                const off = (row * pw + px) * 4;
+                data[off] = gray;
+                data[off + 1] = gray;
+                data[off + 2] = gray;
+                data[off + 3] = 255;
+            }
+        }
+        g.putImageData(img, 0, 0);
+        return cv.toDataURL('image/png');
+    }
+
     // Parse TMP file from ArrayBuffer
     static parse(buffer) {
         if (!buffer) {
@@ -29,9 +141,9 @@ export class TmpTsFile {
             cy: dv.getInt32(12, true)          // Tile height (30 or 24)
         };
 
-        // Header validation: cx must be 48 or 60, cy must be 24 or 30
-        if ((header.cx !== 48 && header.cx !== 60) || (header.cy !== 24 && header.cy !== 30)) {
-            throw new Error(`Dimensiones de tesela no válidas: ${header.cx}x${header.cy}. Se esperaba 48x24 o 60x30.`);
+        // Header validation: 2:1 isometric diamond within 4x2..4096x2048 (width multiple of 4)
+        if (!TmpTsFile.isValidIsometricSize(header.cx, header.cy)) {
+            throw new Error(`Invalid isometric tile dimensions: ${header.cx}x${header.cy}. Expected 2:1 size between 4x2 and 4096x2048 (width divisible by 4).`);
         }
         if (header.cblocks_x <= 0 || header.cblocks_x > 512 || header.cblocks_y <= 0 || header.cblocks_y > 512) {
             throw new Error(`Dimensiones de cuadrícula TMP no válidas: ${header.cblocks_x}x${header.cblocks_y}`);
@@ -184,14 +296,8 @@ export class TmpTsFile {
         };
     }
 
-    static generateDefaultZData(cx, cy) {
-        const rect = new Uint8Array(cx * cy).fill(0);
-        for (let y = 0; y < cy; y++) {
-            const val = Math.round(31 * (1 - (y / (cy - 1))));
-            for (let x = 0; x < cx; x++) {
-                rect[y * cx + x] = val;
-            }
-        }
+    static generateDefaultZData(cx, cy, isHalf = false) {
+        const rect = TmpTsFile.generateCellZRect(cx, cy, isHalf);
         return TmpTsFile.encodeTileRectangle(rect, cx, cy);
     }
 
@@ -248,8 +354,9 @@ export class TmpTsFile {
         console.group(`[TMP Encoder] Encoding ${header.cblocks_x}x${header.cblocks_y} (${numTiles} tiles)`);
         
         // Validation
-        if (!(header.cx === 48 && header.cy === 24) && !(header.cx === 60 && header.cy === 30)) {
-            console.warn(`[TMP Encoder] NON-STANDARD: ${header.cx}x${header.cy}. Potential XCC crash.`);
+        if (!TmpTsFile.isValidIsometricSize(header.cx, header.cy)) {
+            console.groupEnd();
+            throw new Error(`Invalid isometric tile dimensions: ${header.cx}x${header.cy}. Expected 2:1 size between 4x2 and 4096x2048 (width divisible by 4).`);
         }
         
         if (numTiles <= 0) {
@@ -315,7 +422,8 @@ export class TmpTsFile {
             }
 
             // Main Diamond Image Data starts at offset 52
-            if (tile.imageData) u8.set(tile.imageData, 52);
+            const baseDiamond = tile.imageData || tile.data;
+            if (baseDiamond) u8.set(baseDiamond.subarray(0, cbDiamond), 52);
             
             let cursor = 52 + cbDiamond;
             

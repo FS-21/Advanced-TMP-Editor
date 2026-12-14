@@ -27,7 +27,7 @@ export function populateTabWithTmpData(tab, tmp, filename = '') {
     tab.cblocks_y = tmp.header.cblocks_y;
     tab.cx = tmp.header.cx;
     tab.cy = tmp.header.cy;
-    tab.gameType = (tab.cx === 48) ? 'ts' : 'ra2';
+    tab.gameType = TmpTsFile.getGameType(tab.cx, tab.cy);
 
     // Calculate World Bounds
     tab.worldBounds = TmpTsFile.computeBounds(tmp);
@@ -121,13 +121,13 @@ export function loadTmpData(tmp, filename = '', skipPaletteAutoselect = false) {
         const ext = filename.split('.').pop().toLowerCase();
         let autoPaletteId = null;
 
-        if (state.cx === 48) {
+        if (TmpTsFile.prefersTsStyle(state.cx, state.cy)) {
             if (ext === 'sno') {
                 autoPaletteId = 'game_ts_isosno';
             } else {
                 autoPaletteId = 'game_ts_isotem';
             }
-        } else if (state.cx === 60) {
+        } else if (TmpTsFile.isValidIsometricSize(state.cx, state.cy)) {
             if (ext === 'sno') {
                 autoPaletteId = 'game_ra2_isosno';
             } else if (ext === 'tem') {
