@@ -25,6 +25,7 @@ import { renderPaletteSimple } from './ui.js';
 import { createNewTab } from './tabs.js';
 import { PREDEFINED_ZDATA } from './predefined_zdata.js';
 import { isNativeApp, nativeReadFile, nativeGetFileModifiedTime, nativeOpenFileDialog } from './native_bridge.js';
+import { hk_setupPreferencesUI, hk_renderPreferencesUI, hk_stopRecording } from './hotkeys.js';
 
 
 
@@ -244,6 +245,7 @@ export function updateMenuState(hasProject) {
 }
 
 export function syncMenuToggles() {
+    window.syncMenuToggles = syncMenuToggles;
     const toggles = {
         'menuGridShowNone': !state.showGrid,
         'menuGridShowLight': state.showGrid && state.gridColor === 'light',
@@ -296,6 +298,7 @@ export function syncMenuToggles() {
 
 
 export function initMenu() {
+    window.syncMenuToggles = syncMenuToggles;
     setupMenuInteractions();
     setupFileMenu();
     setupEditMenu();
@@ -440,7 +443,7 @@ function setupFileMenu() {
                         { name: 'All Files (*.*)', extensions: ['*'] }
                     ];
                     const paths = await nativeOpenFileDialog({
-                        title: 'Open Westwood TMP File',
+                        title: t('dlg_open_tmp_native_title'),
                         filters,
                         multiple: true
                     });
@@ -748,7 +751,7 @@ function setupEditMenu() {
                             window.processSystemImagePaste(imgData, mode, isForced);
                         } catch (err) {
                             console.error("PCX load failed:", err);
-                            if (window.showPasteNotification) window.showPasteNotification("Failed to decode PCX: " + err.message, "error");
+                            if (window.showPasteNotification) window.showPasteNotification(t('msg_err_decode_pcx').replace('{error}', err.message), "error");
                         }
                     };
                     reader.readAsArrayBuffer(file);
@@ -1063,17 +1066,17 @@ async function openRecentFile(handle, paletteId, openInNewTab = false) {
             // Restore palette: try saved palette first, fallback to most recent
             let paletteRestored = false;
             if (paletteId) {
-                paletteRestored = applyPaletteById(paletteId);
+                paletteRestored = applyPaletteById(paletteId, false);
             }
             if (!paletteRestored) {
                 const fallbackId = getMostRecentPaletteId();
                 if (fallbackId) {
-                    applyPaletteById(fallbackId);
+                    applyPaletteById(fallbackId, false);
                 }
             }
 
             const tmp = TmpTsFile.parse(buf);
-            loadTmpData(tmp, fileName);
+            loadTmpData(tmp, fileName, paletteRestored);
             
             let mtime = 0;
             if (typeof handle === 'string') {
@@ -1123,7 +1126,7 @@ async function openRecentFile(handle, paletteId, openInNewTab = false) {
         }
     } catch (err) {
         console.error('[Recent Files] Failed to open:', err);
-        alert('Failed to open recent file: ' + err.message);
+        alert(t('msg_err_open_recent').replace('{error}', err.message));
     }
 }
 
@@ -1448,7 +1451,7 @@ function updatePredefinedZDataMenu() {
         const gt = TmpTsFile.prefersTsStyle(state.cx, state.cy) ? 'ts' : 'ra2';
         const dataObj = PREDEFINED_ZDATA[gt];
         if (!dataObj || Object.keys(dataObj).length === 0) {
-            d.innerHTML = '<div class="pal-menu-section-label" style="text-align:center;">No pre-defined Z-Data</div>';
+            d.innerHTML = `<div class="pal-menu-section-label" style="text-align:center;">${t('msg_no_predefined_zdata')}</div>`;
             return;
         }
 
@@ -1477,7 +1480,7 @@ function updatePredefinedZDataMenu() {
             html += '<div style="display:flex; flex-wrap:wrap; gap:8px; padding:0 12px; margin-bottom:12px; align-items:center;">';
             for(let k of baseKeys) {
                 const imgSrc = isCustom ? (TmpTsFile.buildCellZPreviewUri(state.cx, state.cy, k === 22) || dataObj[k]) : dataObj[k];
-                html += `<img src="${imgSrc}" style="width:auto; height:auto; max-height:80px; border:1px solid #444; border-radius:2px; cursor:pointer; image-rendering:pixelated; object-fit:contain;" onclick="applyPredefinedZData('${gt}', ${k}, 'base')" onmouseover="this.style.borderColor='#00ffaa'" onmouseout="this.style.borderColor='#444'" title="Index ${k}">`;
+                html += `<img src="${imgSrc}" style="width:auto; height:auto; max-height:80px; border:1px solid #444; border-radius:2px; cursor:pointer; image-rendering:pixelated; object-fit:contain;" onclick="applyPredefinedZData('${gt}', ${k}, 'base')" onmouseover="this.style.borderColor='#00ffaa'" onmouseout="this.style.borderColor='#444'" title="${t('lbl_index')} ${k}">`;
             }
             html += '</div>';
         }
@@ -1486,13 +1489,13 @@ function updatePredefinedZDataMenu() {
             html += `<div class="pal-menu-section-label header-data">${t('lbl_extra_data_caps')}</div>`;
             html += '<div style="display:flex; flex-wrap:wrap; gap:8px; padding:0 12px; margin-bottom:12px; align-items:center;">';
             for(let k of extraKeys) {
-                html += `<img src="${dataObj[k]}" style="width:auto; height:auto; max-height:80px; border:1px solid #444; border-radius:2px; cursor:pointer; image-rendering:pixelated; object-fit:contain;" onclick="applyPredefinedZData('${gt}', ${k}, 'extra')" onmouseover="this.style.borderColor='#00ffaa'" onmouseout="this.style.borderColor='#444'" title="Index ${k}">`;
+                html += `<img src="${dataObj[k]}" style="width:auto; height:auto; max-height:80px; border:1px solid #444; border-radius:2px; cursor:pointer; image-rendering:pixelated; object-fit:contain;" onclick="applyPredefinedZData('${gt}', ${k}, 'extra')" onmouseover="this.style.borderColor='#00ffaa'" onmouseout="this.style.borderColor='#444'" title="${t('lbl_index')} ${k}">`;
             }
             html += '</div>';
         }
 
         if (html === '') {
-            html = '<div class="pal-menu-section-label" style="text-align:center; padding: 10px;">Selection mismatch</div>';
+            html = `<div class="pal-menu-section-label" style="text-align:center; padding: 10px;">${t('msg_selection_mismatch')}</div>`;
         }
 
         d.innerHTML = html;
@@ -1562,7 +1565,6 @@ window.applyPredefinedZData = function(game, idx, targetType) {
     // Dynamically generate exact native-resolution cell diamond Z-Data for custom cell sizes
     if (targetType === 'base' && isCustom && (idx === 21 || idx === 22)) {
         const zBuffer = TmpTsFile.generateCellZRect(state.cx, state.cy, idx === 22);
-        pushHistory(Array.from(state.tileSelection));
         state.tileSelection.forEach(tileIndex => {
             const tile = state.tiles[tileIndex];
             if (!tile) return;
@@ -1578,6 +1580,7 @@ window.applyPredefinedZData = function(game, idx, targetType) {
             }
             tile._v = (tile._v || 0) + 1;
         });
+        pushHistory('all');
         closeAllMenus();
         if (window.recomputeWorldBoundsFromState) window.recomputeWorldBoundsFromState();
         renderCanvas();
@@ -1636,8 +1639,6 @@ window.applyPredefinedZData = function(game, idx, targetType) {
                 zBuffer[i] = Math.round((r * 31) / 255);
             }
         }
-        
-        pushHistory(Array.from(state.tileSelection));
         
         const halfCy = state.cy / 2;
         const mult = halfCy;
@@ -1707,6 +1708,7 @@ window.applyPredefinedZData = function(game, idx, targetType) {
             }
         });
         
+        pushHistory('all');
         closeAllMenus();
         if (window.recomputeWorldBoundsFromState) window.recomputeWorldBoundsFromState();
         renderCanvas();
@@ -1729,12 +1731,17 @@ export function isDesktopApp() {
 }
 
 export function checkDesktopIntegration() {
-    if (isDesktopApp()) {
-        const prefDivider = document.getElementById('menuPreferencesDivider');
-        const prefItem = document.getElementById('menuPreferences');
-        if (prefDivider) prefDivider.style.display = 'block';
-        if (prefItem) prefItem.style.display = 'flex';
+    const prefDivider = document.getElementById('menuPreferencesDivider');
+    const prefItem = document.getElementById('menuPreferences');
+    if (prefDivider) prefDivider.style.display = 'block';
+    if (prefItem) prefItem.style.display = 'flex';
 
+    const assocCard = document.getElementById('prefAssociationsCard');
+    if (assocCard) {
+        assocCard.style.display = isDesktopApp() ? 'block' : 'none';
+    }
+
+    if (isDesktopApp()) {
         // Hide top-right language selector in desktop app (managed in Preferences)
         const topLangSelector = document.getElementById('langSelector');
         if (topLangSelector) topLangSelector.style.display = 'none';
@@ -1818,6 +1825,11 @@ export function openPreferencesDialog() {
     const dlg = document.getElementById('preferencesDialog');
     if (!dlg) return;
 
+    const assocCard = document.getElementById('prefAssociationsCard');
+    if (assocCard) {
+        assocCard.style.display = isDesktopApp() ? 'block' : 'none';
+    }
+
     populateStartupPaletteOptions();
 
     // Populate Languages in preferences dialog
@@ -1836,25 +1848,33 @@ export function openPreferencesDialog() {
         selLang.onchange = () => {
             if (typeof setLanguage === 'function') {
                 setLanguage(selLang.value);
+                populateStartupPaletteOptions();
+                if (typeof hk_renderPreferencesUI === 'function') hk_renderPreferencesUI();
             }
         };
     }
 
     const savedPal = localStorage.getItem('ate_pref_startup_pal');
     const selPal = document.getElementById('selPrefStartupPalette');
-    if (selPal && savedPal) selPal.value = savedPal;
+    if (selPal && savedPal && selPal.querySelector(`option[value="${savedPal}"]`)) {
+        selPal.value = savedPal;
+    }
 
     const savedGrid = localStorage.getItem('ate_pref_show_grid');
     const cbGrid = document.getElementById('cbPrefShowGrid');
-    if (cbGrid && savedGrid !== null) cbGrid.checked = savedGrid === '1';
+    if (cbGrid) cbGrid.checked = savedGrid === '1';
 
     const savedGameGrid = localStorage.getItem('ate_pref_show_game_grid');
     const cbGameGrid = document.getElementById('cbPrefShowGameGrid');
-    if (cbGameGrid && savedGameGrid !== null) cbGameGrid.checked = savedGameGrid === '1';
+    if (cbGameGrid) cbGameGrid.checked = savedGameGrid === '1';
 
     const savedReloaded = localStorage.getItem('ate_pref_show_cncreloaded');
     const cbReloaded = document.getElementById('cbPrefShowCnCReloaded');
     if (cbReloaded) cbReloaded.checked = savedReloaded === null ? true : savedReloaded === '1';
+
+    if (typeof hk_setupPreferencesUI === 'function') {
+        hk_setupPreferencesUI();
+    }
 
     if (isDesktopApp()) {
         invokeTauri('check_file_associations').then(assocExts => {
@@ -1888,9 +1908,31 @@ export function setupPreferencesDialog() {
     const dlg = document.getElementById('preferencesDialog');
     if (!dlg) return;
 
+    // Tab switching inside Preferences dialog
+    const tabBtns = dlg.querySelectorAll('.pref-tab-btn');
+    const tabGeneral = document.getElementById('prefTabGeneral');
+    const tabShortcuts = document.getElementById('prefTabShortcuts');
+    tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-pref-tab');
+            if (typeof hk_stopRecording === 'function') hk_stopRecording();
+            tabBtns.forEach(b => b.classList.toggle('active', b === btn));
+            if (tabGeneral) tabGeneral.classList.toggle('active', target === 'general');
+            if (tabShortcuts) tabShortcuts.classList.toggle('active', target === 'shortcuts');
+            if (target === 'shortcuts' && typeof hk_setupPreferencesUI === 'function') {
+                hk_setupPreferencesUI();
+            }
+        });
+    });
+
+    dlg.addEventListener('close', () => {
+        if (typeof hk_stopRecording === 'function') hk_stopRecording();
+    });
+
     const btnClose = document.getElementById('btnClosePreferences');
     if (btnClose) {
         btnClose.onclick = () => {
+            if (typeof hk_stopRecording === 'function') hk_stopRecording();
             const selPal = document.getElementById('selPrefStartupPalette');
             if (selPal) localStorage.setItem('ate_pref_startup_pal', selPal.value);
 
@@ -1911,6 +1953,27 @@ export function setupPreferencesDialog() {
 
             if (typeof dlg.close === 'function') dlg.close();
             else dlg.removeAttribute('open');
+        };
+    }
+
+    const selPal = document.getElementById('selPrefStartupPalette');
+    if (selPal) {
+        selPal.onchange = () => {
+            localStorage.setItem('ate_pref_startup_pal', selPal.value);
+        };
+    }
+
+    const cbGrid = document.getElementById('cbPrefShowGrid');
+    if (cbGrid) {
+        cbGrid.onchange = () => {
+            localStorage.setItem('ate_pref_show_grid', cbGrid.checked ? '1' : '0');
+        };
+    }
+
+    const cbGameGrid = document.getElementById('cbPrefShowGameGrid');
+    if (cbGameGrid) {
+        cbGameGrid.onchange = () => {
+            localStorage.setItem('ate_pref_show_game_grid', cbGameGrid.checked ? '1' : '0');
         };
     }
 

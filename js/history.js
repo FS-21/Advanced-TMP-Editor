@@ -1,5 +1,6 @@
 import { state } from './state.js';
 import { elements } from './constants.js';
+import { t } from './translations.js';
 
 let hook_renderCanvas, hook_updateTilesList, hook_startAnts, hook_stopAnts, hook_updateUIState, hook_updateTileProperties, hook_updateTileDataTable, hook_updateCanvasSize, hook_recomputeWorldBoundsFromState;
 
@@ -24,7 +25,7 @@ export function renderHistory() {
         el.style.cursor = "pointer";
         el.style.borderBottom = "1px solid #333";
         el.style.fontSize = "12px";
-        el.innerText = `Action ${i + 1}`;
+        el.innerText = t('lbl_history_action').replace('{num}', String(i + 1));
         if (i === state.historyPtr) {
             el.style.backgroundColor = "#094771";
             el.style.color = "#fff";
@@ -36,6 +37,8 @@ export function renderHistory() {
             if (i === state.historyPtr) return;
             state.historyPtr = i;
             restoreHistory(state.history[i]);
+            state.hasChanges = (state.historyPtr !== state.savedHistoryPtr);
+            if (window.renderTabs) window.renderTabs();
         };
         elements.historyList.appendChild(el);
     });
@@ -104,15 +107,19 @@ export function cloneLayerNode(node) {
 }
 
 export function pushHistory(modifiedFrameIndices = null, isInitial = false) {
+    if (state._isRestoringHistory) return;
+
     if (state.historyPtr < state.history.length - 1) {
         state.history = state.history.slice(0, state.historyPtr + 1);
+        if (state.savedHistoryPtr > state.historyPtr) {
+            state.savedHistoryPtr = -1;
+        }
     }
-    
+
     if (hook_recomputeWorldBoundsFromState) hook_recomputeWorldBoundsFromState();
 
     // Determine which frames to clone
     let framesToClone = new Set();
-    if (state._isRestoringHistory) return;
 
     if (modifiedFrameIndices === 'all') {
         state.tiles.forEach((_, i) => framesToClone.add(i));
@@ -273,13 +280,13 @@ export function pushHistory(modifiedFrameIndices = null, isInitial = false) {
     if (state.floatingSelection) {
         floatingSnapshot = { ...state.floatingSelection };
         if (state.floatingSelection.data) {
-            floatingSnapshot.data = state.floatingSelection.data.slice();
+            floatingSnapshot.data = new Uint8Array(state.floatingSelection.data);
         }
         if (state.floatingSelection.maskData) {
             floatingSnapshot.maskData = new Uint8Array(state.floatingSelection.maskData);
         }
         if (state.floatingSelection.originalData) {
-            floatingSnapshot.originalData = state.floatingSelection.originalData.slice();
+            floatingSnapshot.originalData = new Uint8Array(state.floatingSelection.originalData);
         }
         if (state.floatingSelection.originalMaskData) {
             floatingSnapshot.originalMaskData = new Uint8Array(state.floatingSelection.originalMaskData);
@@ -325,18 +332,25 @@ export function pushHistory(modifiedFrameIndices = null, isInitial = false) {
         console.warn(`History limit reduced to ${historyLimit} entries due to large project size (${state.tiles.length} frames, ${state.canvasW}x${state.canvasH})`);
     }
 
-    // Selection-only history points ([]) should never mark the document as
-    // modified. They are used to record navigation/selection changes so the
-    // user can undo a "where am I looking" jump, but they are NOT edits.
-    if (state.history.length > historyLimit) {
+    state.historyPtr++;
+    while (state.history.length > historyLimit) {
         state.history.shift();
-    } else {
-        state.historyPtr++;
+        state.historyPtr = Math.max(0, state.historyPtr - 1);
+        if (state.savedHistoryPtr === 0) {
+            state.savedHistoryPtr = -1;
+        } else if (state.savedHistoryPtr > 0) {
+            state.savedHistoryPtr--;
+        }
     }
 
-    // Update "hasChanges" and Tab visual state
+    if (isInitial) {
+        state.savedHistoryPtr = state.historyPtr;
+        state.hasChanges = false;
+    }
+
+    // Update dirty flag and tab indicator
     const wasChanged = state.hasChanges;
-    if (!isSelectionOnly) {
+    if (!isSelectionOnly && !isInitial) {
         state.hasChanges = (state.historyPtr !== state.savedHistoryPtr);
     }
 
@@ -518,17 +532,16 @@ export function restoreHistory(snapshot) {
 export function resetHistoryForFreshOpen() {
     if (hook_recomputeWorldBoundsFromState) hook_recomputeWorldBoundsFromState();
 
-    // Bump version on every live tile (matches the existing pushHistory path).
+    // Ensure unique IDs and bump versions on all live tiles
     if (state.tiles) {
-        state.tiles.forEach(t => {
-            if (t) t._v = (t._v || 0) + 1;
+        state.tiles.forEach(tile => {
+            if (tile) {
+                if (!tile.id) tile.id = Math.random().toString(36).substr(2, 9);
+                tile._v = (tile._v || 0) + 1;
+            }
         });
     }
 
-    // Build a deep-ish snapshot of the current tiles. We do NOT deep-clone
-    // the entire Uint8Array buffers here because the live state is what we
-    // want to remember; the entry becomes the baseline that undo cannot
-    // step past.
     const framesSnapshot = state.tiles ? state.tiles.map(f => f ? {
         id: f.id,
         width: f.width,
@@ -570,13 +583,13 @@ export function resetHistoryForFreshOpen() {
     if (state.floatingSelection) {
         floatingSnapshot = { ...state.floatingSelection };
         if (state.floatingSelection.data) {
-            floatingSnapshot.data = new Uint16Array(state.floatingSelection.data);
+            floatingSnapshot.data = new Uint8Array(state.floatingSelection.data);
         }
         if (state.floatingSelection.maskData) {
             floatingSnapshot.maskData = new Uint8Array(state.floatingSelection.maskData);
         }
         if (state.floatingSelection.originalData) {
-            floatingSnapshot.originalData = new Uint16Array(state.floatingSelection.originalData);
+            floatingSnapshot.originalData = new Uint8Array(state.floatingSelection.originalData);
         }
         if (state.floatingSelection.originalMaskData) {
             floatingSnapshot.originalMaskData = new Uint8Array(state.floatingSelection.originalMaskData);
@@ -598,10 +611,11 @@ export function resetHistoryForFreshOpen() {
         cy: state.cy,
         gameType: state.gameType,
         cblocks_x: state.cblocks_x,
-        // Global Project State
+        cblocks_y: state.cblocks_y,
+        palette: state.palette ? state.palette.map(c => c ? { ...c } : null) : Array.from({ length: 256 }, () => null),
         tmpData: state.tmpData,
         tmpHeader: state.tmpHeader ? { ...state.tmpHeader } : null,
-        originalTiles: state.originalTiles ? state.originalTiles.map(t => t ? { ...t } : null) : null,
+        originalTiles: state.originalTiles ? state.originalTiles.map(ot => ot ? { ...ot } : null) : null,
         tmpFilename: state.tmpFilename,
         tmpFullZPreviewActive: !!state.tmpFullZPreviewActive,
         tmpGame: state.tmpGame
@@ -613,4 +627,66 @@ export function resetHistoryForFreshOpen() {
     if (window.renderTabs) window.renderTabs();
     renderHistory();
     if (hook_updateUIState) hook_updateUIState((state.tiles || []).length > 0);
+}
+
+export function initTabInitialHistory(target) {
+    if (!target) return;
+    if (Array.isArray(target.tiles)) {
+        target.tiles.forEach(tile => {
+            if (tile) {
+                if (!tile.id) tile.id = Math.random().toString(36).substr(2, 9);
+                tile._v = (tile._v || 0) + 1;
+            }
+        });
+    }
+    const framesSnapshot = Array.isArray(target.tiles) ? target.tiles.map(f => f ? {
+        id: f.id,
+        width: f.width,
+        height: f.height,
+        cx: f.cx,
+        cy: f.cy,
+        duration: f.duration,
+        lastSelectedIdx: f.lastSelectedIdx,
+        _v: f._v,
+        visible: f.visible !== undefined ? f.visible : true,
+        data: f.data ? new Uint8Array(f.data) : null,
+        layers: f.layers ? f.layers.map(l => cloneLayerNode(l)) : [],
+        tileHeader: f.tileHeader ? JSON.parse(JSON.stringify(f.tileHeader)) : null,
+        extraImageData: f.extraImageData ? new Uint8Array(f.extraImageData) : null,
+        zData: f.zData ? new Uint8Array(f.zData) : null,
+        extraZData: f.extraZData ? new Uint8Array(f.extraZData) : null,
+        damagedData: f.damagedData ? new Uint8Array(f.damagedData) : null,
+        itemMinX: f.itemMinX,
+        itemMinY: f.itemMinY,
+        diamondX: f.diamondX,
+        diamondY: f.diamondY,
+        extraX: f.extraX,
+        extraY: f.extraY,
+        _extraImg_cx: f._extraImg_cx,
+        _extraImg_cy: f._extraImg_cy,
+        _extraZ_cx: f._extraZ_cx,
+        _extraZ_cy: f._extraZ_cy
+    } : null) : [];
+
+    target.history = [{
+        frames: framesSnapshot,
+        selection: null,
+        floatingSelection: null,
+        canvasW: target.canvasW,
+        canvasH: target.canvasH,
+        activeLayerId: target.activeLayerId || null,
+        currentTileIdx: target.currentTileIdx !== undefined ? target.currentTileIdx : -1,
+        tileSelection: new Set(target.tileSelection || []),
+        subSelection: new Set(target.subSelection || []),
+        currentTileKey: target.currentTileKey || null,
+        cx: target.cx,
+        cy: target.cy,
+        gameType: target.gameType,
+        cblocks_x: target.cblocks_x,
+        cblocks_y: target.cblocks_y,
+        palette: target.palette ? target.palette.map(c => c ? { ...c } : null) : Array.from({ length: 256 }, () => null)
+    }];
+    target.historyPtr = 0;
+    target.savedHistoryPtr = 0;
+    target.hasChanges = false;
 }

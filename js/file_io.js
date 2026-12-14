@@ -6,9 +6,9 @@ import {
     renderCanvas, renderPalette, showEditorInterface, 
     updateCanvasSize, updateTilesList, showConfirm, 
     renderOverlay, updateExtraBtnState, updateTileProperties,
-    resetFramesList, showPasteNotification
+    resetFramesList, showPasteNotification, updatePixelGrid
 } from './ui.js';
-import { pushHistory, resetHistoryForFreshOpen } from './history.js';
+import { pushHistory, resetHistoryForFreshOpen, initTabInitialHistory } from './history.js';
 import { updateCurrentTabName } from './tabs.js';
 import { applyPaletteById, getActivePaletteId } from './palette_menu.js';
 import { isNativeApp, nativeWriteFile, nativeSaveFileDialog, nativeOpenFileDialog, nativeReadFile, nativeGetFileModifiedTime, nativeResolveDroppedFiles } from './native_bridge.js';
@@ -105,6 +105,20 @@ export function populateTabWithTmpData(tab, tmp, filename = '') {
         tab.canvasW = tmp.header.cx;
         tab.canvasH = tmp.header.cy;
     }
+
+    // Apply saved grid preferences for opened files
+    try {
+        if (localStorage.getItem('ate_pref_show_grid') === '1') {
+            tab.showGrid = true;
+            if (!tab.gridColor) tab.gridColor = 'light';
+        }
+        if (localStorage.getItem('ate_pref_show_game_grid') === '1') {
+            tab.showGameGrid = true;
+        }
+    } catch (e) {}
+
+    // Establish initial history snapshot so first edit can be undone
+    initTabInitialHistory(tab);
 }
 
 export function loadTmpData(tmp, filename = '', skipPaletteAutoselect = false) {
@@ -155,10 +169,15 @@ export function loadTmpData(tmp, filename = '', skipPaletteAutoselect = false) {
     updateCanvasSize();
     updateTilesList(); 
     renderCanvas();
+    updatePixelGrid();
     showEditorInterface();
     updateExtraBtnState();
+    if (typeof window.syncMenuToggles === 'function') window.syncMenuToggles();
     if (typeof window.updateUIState === 'function') window.updateUIState();
     resetHistoryForFreshOpen();
+    if (activeTab) {
+        state.saveToTab(activeTab);
+    }
 
     if (elements.tilesList) elements.tilesList.focus();
     console.timeEnd("TMP Initialization");
@@ -201,7 +220,7 @@ export function parsePaletteBuffer(buffer) {
         return palette;
     }
 
-    throw new Error("Unknown palette format. Expected JASC-PAL or 768-byte binary.");
+    throw new Error(t('err_pal_unknown_format'));
 }
 
 export function parsePaletteData(buffer) {
@@ -407,24 +426,22 @@ export async function handleSaveTmp() {
                         }
                         if (window.renderTabs) window.renderTabs();
                     const filename = filePath.split(/[/\\]/).pop();
-                    const msg = (state.translations && state.translations.msg_tmp_saved)
-                        ? state.translations.msg_tmp_saved.replace('{filename}', filename)
-                        : `TMP saved: ${filename}`;
+                    const msg = t('msg_tmp_saved').replace('{filename}', filename);
                     showPasteNotification('✅ ' + msg, 'success', 2500);
-                    return;
+                    return true;
                 } catch (err) {
                     console.error("[Native Save TMP] Error:", err);
-                    alert(`Error saving file: ${err}`);
-                    return;
+                    alert(t('msg_err_save_tmp').replace('{{error}}', err?.message || String(err)));
+                    return false;
                 }
             } else {
                 // Native Save As
-                await handleExportTmpActionNative(buffer);
-                return;
+                return await handleExportTmpActionNative(buffer);
             }
         }
 
         const blob = new Blob([buffer], { type: 'application/octet-stream' });
+        const curTab = (state.activeTabIndex >= 0 && state.tabs && state.tabs[state.activeTabIndex]) ? state.tabs[state.activeTabIndex] : null;
         
         // Check state-specific fileHandle instead of global window variable
         if (state.fileHandle && window.showSaveFilePicker) {
@@ -433,26 +450,48 @@ export async function handleSaveTmp() {
                 const writable = await state.fileHandle.createWritable();
                 await writable.write(blob);
                 await writable.close();
-                state.savedHistoryPtr = state.historyPtr; // Update saved point
+                state.savedHistoryPtr = state.historyPtr;
                 state.hasChanges = false;
+                if (curTab) {
+                    curTab.savedHistoryPtr = state.historyPtr;
+                    curTab.hasChanges = false;
+                }
                 if (window.renderTabs) window.renderTabs();
+                const savedName = state.fileHandle.name || getSuggestedTmpFilename();
+                showPasteNotification('✅ ' + t('msg_tmp_saved').replace('{filename}', savedName), 'success', 2500);
+                return true;
             } catch (err) {
                 // If direct write fails (e.g. permission revoked), fallback to Save As
                 console.warn("[Save:Direct] Failed, falling back to Save As:", err);
-                await handleExportTmpAction(blob);
-                state.savedHistoryPtr = state.historyPtr; 
-                state.hasChanges = false;
-                if (window.renderTabs) window.renderTabs();
+                const saved = await handleExportTmpAction(blob);
+                if (saved) {
+                    state.savedHistoryPtr = state.historyPtr;
+                    state.hasChanges = false;
+                    if (curTab) {
+                        curTab.savedHistoryPtr = state.historyPtr;
+                        curTab.hasChanges = false;
+                    }
+                    if (window.renderTabs) window.renderTabs();
+                }
+                return saved;
             }
         } else {
-            await handleExportTmpAction(blob);
-            state.savedHistoryPtr = state.historyPtr;
-            state.hasChanges = false;
-            if (window.renderTabs) window.renderTabs();
+            const saved = await handleExportTmpAction(blob);
+            if (saved) {
+                state.savedHistoryPtr = state.historyPtr;
+                state.hasChanges = false;
+                if (curTab) {
+                    curTab.savedHistoryPtr = state.historyPtr;
+                    curTab.hasChanges = false;
+                }
+                if (window.renderTabs) window.renderTabs();
+            }
+            return saved;
         }
     } catch (err) {
         console.error("Save failed:", err);
         alert(t('msg_err_save_tmp').replace('{{error}}', err.message));
+        return false;
     }
 }
 
@@ -544,10 +583,10 @@ async function handleExportTmpActionNative(buffer) {
 
     let chosenPath = await nativeSaveFileDialog({
         defaultName: suggestedName,
-        title: 'Save TMP File',
+        title: t('dlg_save_tmp_title'),
         filters
     });
-    if (!chosenPath) return;
+    if (!chosenPath) return false;
 
     if (!/\.(tem|sno|urb|des|lun|ubn)$/i.test(chosenPath)) {
         chosenPath = `${chosenPath}.${currentExt || 'tem'}`;
@@ -580,13 +619,13 @@ async function handleExportTmpActionNative(buffer) {
             window.saveRecentFile(filename, chosenPath);
         }
         if (window.renderTabs) window.renderTabs();
-        const msg = (state.translations && state.translations.msg_tmp_saved)
-            ? state.translations.msg_tmp_saved.replace('{filename}', filename)
-            : `TMP saved: ${filename}`;
+        const msg = t('msg_tmp_saved').replace('{filename}', filename);
         showPasteNotification('✅ ' + msg, 'success', 2500);
+        return true;
     } catch (err) {
         console.error('[Native Save As TMP] Error:', err);
-        alert(`Error saving TMP: ${err}`);
+        alert(t('msg_err_save_tmp').replace('{{error}}', err?.message || String(err)));
+        return false;
     }
 }
 
@@ -607,15 +646,16 @@ async function handleSaveTmpForceNew() {
         console.log(`[Save:Flow] Buffer generated success: ${buffer.byteLength} bytes.`);
 
         if (isNativeApp()) {
-            await handleExportTmpActionNative(buffer);
+            const saved = await handleExportTmpActionNative(buffer);
             console.log("[Save:Flow] Native Save As completed.");
-            return;
+            return saved;
         }
         
         const blob = new Blob([buffer], { type: 'application/octet-stream' });
         console.log("[Save:Flow] Opening File Picker...");
-        await handleExportTmpAction(blob);
+        const saved = await handleExportTmpAction(blob);
         console.log("[Save:Flow] All tasks completed.");
+        return saved;
     } catch (err) {
         console.error("Export failed:", err);
         alert(t('msg_err_export_tmp').replace('{{error}}', err.message));
@@ -655,17 +695,24 @@ async function handleExportTmpAction(blob) {
             
             // Store handle correctly in state (per tab) 
             state.fileHandle = handle;
-            
             state.tmpData.filename = handle.name;
-            updateCurrentTabName(handle.name);
+            state.savedHistoryPtr = state.historyPtr;
+            state.hasChanges = false;
             const curTab = (state.activeTabIndex >= 0 && state.tabs && state.tabs[state.activeTabIndex]) ? state.tabs[state.activeTabIndex] : null;
             if (curTab) {
                 curTab.isNewProject = false;
                 curTab.fileHandle = handle;
                 curTab.fileName = handle.name;
+                curTab.savedHistoryPtr = state.historyPtr;
+                curTab.hasChanges = false;
             }
+            updateCurrentTabName(handle.name, false);
+            const msg = t('msg_tmp_saved').replace('{filename}', handle.name);
+            showPasteNotification('✅ ' + msg, 'success', 2500);
+            return true;
         } catch (err) {
-            if (err.name !== 'AbortError') throw err;
+            if (err.name === 'AbortError') return false;
+            throw err;
         }
     } else {
         const url = URL.createObjectURL(blob);
@@ -674,6 +721,15 @@ async function handleExportTmpAction(blob) {
         a.download = suggestedName;
         a.click();
         URL.revokeObjectURL(url);
+        state.savedHistoryPtr = state.historyPtr;
+        state.hasChanges = false;
+        const curTab = (state.activeTabIndex >= 0 && state.tabs && state.tabs[state.activeTabIndex]) ? state.tabs[state.activeTabIndex] : null;
+        if (curTab) {
+            curTab.savedHistoryPtr = state.historyPtr;
+            curTab.hasChanges = false;
+        }
+        if (window.renderTabs) window.renderTabs();
+        return true;
     }
 }
 
@@ -877,7 +933,13 @@ export async function handleSaveAll() {
 
                             tab.fileHandle = fileHandle;
                             tab.fileName = filename;
+                            tab.isNewProject = false;
                             tab.hasChanges = false;
+                            tab.savedHistoryPtr = (tab.historyPtr !== undefined) ? tab.historyPtr : -1;
+                            if (idx === originalActive) {
+                                state.savedHistoryPtr = state.historyPtr;
+                                state.hasChanges = false;
+                            }
                             folderSaved++;
                         }
 
@@ -897,7 +959,7 @@ export async function handleSaveAll() {
                 } catch (dErr) {
                     if (dErr.name !== 'AbortError') {
                         console.error('Save to folder error:', dErr);
-                        showPasteNotification('Folder save error: ' + dErr.message, 'error', 3000);
+                        showPasteNotification(t('msg_err_save_folder').replace('{error}', dErr.message), 'error', 3000);
                     }
                     btnConfirm.disabled = false;
                     btnCancel.disabled = false;
@@ -914,7 +976,7 @@ export async function handleSaveAll() {
                 try {
                     const ZipClass = (typeof MiniZip !== 'undefined') ? MiniZip : (window.MiniZip || null);
                     if (!ZipClass) {
-                        showPasteNotification('ZIP utility unavailable', 'error', 2500);
+                        showPasteNotification(t('msg_err_zip_unavailable'), 'error', 2500);
                         return;
                     }
 
@@ -934,6 +996,11 @@ export async function handleSaveAll() {
                         if (u8) zip.add(filename, u8);
 
                         tab.hasChanges = false;
+                        tab.savedHistoryPtr = (tab.historyPtr !== undefined) ? tab.historyPtr : -1;
+                        if (idx === originalActive) {
+                            state.savedHistoryPtr = state.historyPtr;
+                            state.hasChanges = false;
+                        }
                         const badge = document.getElementById(`saveAllBadge_${idx}`);
                         if (badge) {
                             badge.className = 'save-all-badge badge-saved';
@@ -953,7 +1020,7 @@ export async function handleSaveAll() {
                     }, 600);
                 } catch (zErr) {
                     console.error('ZIP packaging failed:', zErr);
-                    showPasteNotification('ZIP failed: ' + zErr.message, 'error', 3000);
+                    showPasteNotification(t('msg_err_zip_failed').replace('{error}', zErr.message), 'error', 3000);
                     btnConfirm.disabled = false;
                     btnCancel.disabled = false;
                     btnSaveAllZip.disabled = false;
@@ -1217,11 +1284,20 @@ export async function handleSaveAll() {
                                 state.activeTabIndex = idx;
                                 state.loadFromTab(tab);
                                 const u8 = encodeTabToBuffer(tab, idx);
+                                let saved = false;
                                 if (u8) {
-                                    await handleExportTmpAction(new Blob([u8], { type: 'application/octet-stream' }));
+                                    saved = await handleExportTmpAction(new Blob([u8], { type: 'application/octet-stream' }));
                                 }
-                                state.saveToTab(tab);
-                                if (!tab.hasChanges) {
+                                if (saved) {
+                                    state.savedHistoryPtr = state.historyPtr;
+                                    state.hasChanges = false;
+                                    state.saveToTab(tab);
+                                    tab.savedHistoryPtr = tab.historyPtr;
+                                    tab.hasChanges = false;
+                                } else {
+                                    state.saveToTab(tab);
+                                }
+                                if (saved && !tab.hasChanges) {
                                     savedCount++;
                                     if (badge) {
                                         badge.className = 'save-all-badge badge-saved';

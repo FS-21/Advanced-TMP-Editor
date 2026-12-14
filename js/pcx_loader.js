@@ -2,6 +2,8 @@
  * PCX File Loader
  * Decodes and Encodes 8-bit indexed PCX files.
  */
+import { t } from './translations.js';
+
 export class PcxLoader {
     constructor(buffer) {
         this.b = new Uint8Array(buffer);
@@ -32,7 +34,7 @@ export class PcxLoader {
     }
 
     decode() {
-        if (this.b.length < 128) throw new Error("File too small for PCX");
+        if (this.b.length < 128) throw new Error(t('err_pcx_too_small'));
 
         // Header parsing
         this.p = 0;
@@ -41,7 +43,7 @@ export class PcxLoader {
         const encoding = this.r8();   // 2: Encoding
         const bitsPerPixel = this.r8(); // 3: BitsPerPixel
 
-        if (identifier !== 0x0A) throw new Error("Not a valid PCX file");
+        if (identifier !== 0x0A) throw new Error(t('err_pcx_invalid'));
 
         const x1 = this.r16(), y1 = this.r16(), x2 = this.r16(), y2 = this.r16();
         const width = x2 - x1 + 1;
@@ -55,7 +57,7 @@ export class PcxLoader {
         this.p = 128;
 
         if (bitsPerPixel !== 8 || numPlanes !== 1) {
-            throw new Error(`Unsupported PCX format: ${bitsPerPixel}bpp, ${numPlanes} planes. Only 8-bit indexed PCX is supported.`);
+            throw new Error(t('err_pcx_unsupported').replace('{bpp}', bitsPerPixel).replace('{planes}', numPlanes));
         }
 
         const totalScanLine = numPlanes * bytesPerLine;

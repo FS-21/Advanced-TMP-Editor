@@ -183,8 +183,11 @@ function duplicateTabAt(index) {
     clone.filePath = null;
     clone.fileLastModified = 0;
     clone.hasChanges = true;
+    clone.savedHistoryPtr = -1;
     clone.isNewProject = true;
-    clone.idName = source.idName ? `${source.idName} (Copy)` : `New File ${++state.newFileCounter}`;
+    clone.idName = source.idName
+        ? `${source.idName} (${t('lbl_copy_suffix')})`
+        : t('lbl_new_file_num').replace('{num}', String(++state.newFileCounter));
     
     const insertIdx = index + 1;
     if (state.activeTabIndex >= insertIdx) {
@@ -202,7 +205,7 @@ async function closeOtherTabs(keptIndex) {
     for (const { tab, idx } of others) {
         if (!tab.hasChanges) continue;
 
-        const tabName = tab.fileName || tab.idName || (tab.tmpData?.filename) || `Tab ${idx + 1}`;
+        const tabName = tab.fileName || tab.idName || (tab.tmpData?.filename) || t('lbl_tab_num').replace('{num}', String(idx + 1));
         const answer = await showChoice(
             t('dlg_close_tab_title'),
             t('msg_confirm_close_single_unsaved').replace('{name}', tabName),
@@ -304,7 +307,7 @@ export function switchTab(index) {
 function resetToCleanDefaultTab(preservePaletteFromTab = null) {
     const cleanTab = new Tab(generateId(), null, preservePaletteFromTab || state.tabs[0] || null);
     state.newFileCounter = 1;
-    cleanTab.idName = 'New File 1';
+    cleanTab.idName = t('lbl_new_file_num').replace('{num}', '1');
     cleanTab.fileName = null;
     cleanTab.isNewProject = true;
     cleanTab.hasChanges = false;
@@ -411,7 +414,7 @@ export async function closeTab(index, e) {
     if (!tab) return;
 
     if (tab.hasChanges) {
-        const tabName = tab.fileName || tab.idName || (tab.tmpData?.filename) || `Tab ${index + 1}`;
+        const tabName = tab.fileName || tab.idName || (tab.tmpData?.filename) || t('lbl_tab_num').replace('{num}', String(index + 1));
         const choice = await showChoice(
             t('dlg_close_tab_title'),
             t('msg_confirm_close_single_unsaved').replace('{name}', tabName),
@@ -473,10 +476,13 @@ export function updateCurrentTabName(name, isNewProject = false) {
         tab.fileName = name;
         tab.idName = name;
         tab.isNewProject = (tab.filePath || tab.fileHandle || state.filePath || state.fileHandle) ? false : isNewProject;
-        tab.hasChanges = false;
-        
-        // Ensure tab object is in sync with global state after project assignment
+        state.hasChanges = false;
+        state.savedHistoryPtr = state.historyPtr;
+
+        // Sync global state to tab after clearing dirty state
         state.saveToTab(tab);
+        tab.hasChanges = false;
+        tab.savedHistoryPtr = tab.historyPtr;
         renderTabs();
     }
 }
@@ -618,7 +624,7 @@ function renderTabList() {
         // SKIP truly empty tabs (no file loaded and NOT a new project)
         if (!hasData && !isNew) return;
 
-        const tabNameForFilter = tab.idName || "New Project";
+        const tabNameForFilter = tab.idName || t('lbl_new_project');
         if (filter && !tabNameForFilter.toLowerCase().includes(filter)) return;
 
         const gType = isActive ? state.gameType : tab.gameType;

@@ -427,3 +427,244 @@ dialog.dialog-dark.dialog-preview-window::backdrop {
 /* Status stacking active */
 .status-changes::after { background: #4299e1; }
 .status-overlap::after { background: #ecc94b; }
+
+/* Preferences Dialog Tabs & Keyboard Shortcuts UI */
+.pref-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid #2d3748;
+    margin-bottom: 16px;
+}
+
+.pref-tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: #94a3b8;
+    padding: 8px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    font-family: monospace;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s, background 0.15s;
+    border-radius: 4px 4px 0 0;
+}
+
+.pref-tab-btn:hover {
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.pref-tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: rgba(0, 255, 170, 0.07);
+}
+
+.pref-tab-panel {
+    display: none;
+}
+
+.pref-tab-panel.active {
+    display: block;
+}
+
+.hk-toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.hk-search-input {
+    flex: 1;
+    height: 32px;
+    background: #0f141c;
+    border: 1px solid #4a5568;
+    border-radius: 4px;
+    color: #fff;
+    padding: 0 10px;
+    font-size: 12px;
+    outline: none;
+}
+
+.hk-search-input:focus {
+    border-color: var(--accent);
+}
+
+.hk-status-banner {
+    font-size: 11px;
+    font-family: monospace;
+    padding: 7px 10px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    border: 1px solid #2d3748;
+    background: rgba(15, 20, 28, 0.8);
+    color: #a0aec0;
+}
+
+.hk-status-banner.recording {
+    border-color: var(--accent);
+    background: rgba(0, 255, 170, 0.12);
+    color: #00ffaa;
+    font-weight: bold;
+}
+
+.hk-status-banner.warning {
+    border-color: #ecc94b;
+    background: rgba(236, 201, 75, 0.12);
+    color: #fbd38d;
+}
+
+.hk-status-banner.success {
+    border-color: #48bb78;
+    background: rgba(72, 187, 120, 0.12);
+    color: #9ae6b4;
+}
+
+.hk-list-container {
+    max-height: 340px;
+    overflow-y: auto;
+    border: 1px solid #2d3748;
+    border-radius: 6px;
+    background: #0f141c;
+    padding: 8px;
+    margin-bottom: 18px;
+}
+
+.hk-category-group {
+    margin-bottom: 10px;
+}
+
+.hk-category-group:last-child {
+    margin-bottom: 0;
+}
+
+.hk-category-header {
+    font-size: 10px;
+    font-weight: 800;
+    font-family: monospace;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    padding: 5px 8px;
+    background: rgba(0, 255, 170, 0.08);
+    border-bottom: 1px solid rgba(0, 255, 170, 0.2);
+    border-radius: 3px;
+    margin-bottom: 4px;
+}
+
+.hk-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.hk-row:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.hk-row.recording {
+    background: rgba(0, 255, 170, 0.12);
+}
+
+.hk-row-label {
+    font-size: 12px;
+    color: #e2e8f0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hk-row.modified .hk-row-label::after {
+    content: ' •';
+    color: var(--accent);
+}
+
+.hk-row-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.hk-key-btn {
+    min-width: 118px;
+    height: 26px;
+    padding: 0 10px;
+    background: #1a202c;
+    border: 1px solid #4a5568;
+    border-radius: 4px;
+    color: #f7fafc;
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.hk-key-btn:hover {
+    border-color: var(--accent);
+    background: #242d3d;
+}
+
+.hk-key-btn.unbound {
+    color: #718096;
+    font-style: italic;
+    font-weight: 400;
+}
+
+.hk-key-btn.recording {
+    border-color: var(--accent);
+    background: rgba(0, 255, 170, 0.2);
+    color: #00ffaa;
+    box-shadow: 0 0 8px rgba(0, 255, 170, 0.35);
+}
+
+.hk-mini-btn {
+    width: 24px;
+    height: 26px;
+    padding: 0;
+    background: #1a202c;
+    border: 1px solid #374151;
+    border-radius: 4px;
+    color: #cbd5e0;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hk-mini-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: #fff;
+    background: #2d3748;
+}
+
+.hk-mini-btn.hk-clear-btn:hover:not(:disabled) {
+    border-color: #f56565;
+    color: #feb2b2;
+}
+
+.hk-mini-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.hk-empty-state {
+    padding: 24px;
+    text-align: center;
+    color: #718096;
+    font-size: 12px;
+    font-style: italic;
+}

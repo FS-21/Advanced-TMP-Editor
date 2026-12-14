@@ -36,7 +36,7 @@ export function initImportTmp(onConfirm) {
         if (isNativeApp()) {
             try {
                 const paths = await nativeOpenFileDialog({
-                    title: 'Open Westwood TMP File',
+                    title: t('dlg_open_tmp_native_title'),
                     filters: [
                         { name: 'All Westwood TMP Files (*.tem, *.sno, *.urb, *.des, *.ubn, *.lun)', extensions: ['tem', 'sno', 'urb', 'des', 'ubn', 'lun'] },
                         { name: 'Temperate TMP (*.tem)', extensions: ['tem'] },
@@ -58,7 +58,7 @@ export function initImportTmp(onConfirm) {
 
                 try {
                     const parsed = TmpTsFile.parse(buf);
-                    if (!parsed) throw new Error("Parser returned empty result");
+                    if (!parsed) throw new Error(t('err_tmp_empty'));
 
                     impTmpData = parsed;
                     window.curImportTmpData = impTmpData;
@@ -83,7 +83,7 @@ export function initImportTmp(onConfirm) {
                     }
                 } catch (err) {
                     console.error("[Native Import TMP] Parse/Render Error:", err);
-                    alert("Error parsing TMP: " + err.message);
+                    alert(t('msg_err_parse_tmp').replace('{{error}}', err.message));
                     resetImportState();
                 }
             } catch (err) {
@@ -109,7 +109,7 @@ export function initImportTmp(onConfirm) {
                 try {
                     console.log(`[Import] Parsing TMP: ${file.name} (${buf.byteLength} bytes)`);
                     const parsed = TmpTsFile.parse(buf);
-                    if (!parsed) throw new Error("Parser returned empty result");
+                    if (!parsed) throw new Error(t('err_tmp_empty'));
                     
                     impTmpData = parsed;
                     window.curImportTmpData = impTmpData;
@@ -135,7 +135,7 @@ export function initImportTmp(onConfirm) {
                     }
                 } catch (err) {
                     console.error("[Import] Parse/Render Error:", err);
-                    alert("Error parsing TMP: " + err.message);
+                    alert(t('msg_err_parse_tmp').replace('{{error}}', err.message));
                     resetImportState();
                 }
             } catch (err) {
@@ -384,7 +384,10 @@ function renderImportFrame(idx) {
 
     if (elements.impTmpCounter) {
         elements.impTmpCounter.style.display = 'block';
-        elements.impTmpCounter.innerText = `${impTmpData.numTiles} Tiles (${impTmpData.header.cblocks_x}x${impTmpData.header.cblocks_y})`;
+        elements.impTmpCounter.innerText = t('lbl_tiles_count_grid')
+            .replace('{count}', String(impTmpData.numTiles))
+            .replace('{x}', String(impTmpData.header.cblocks_x))
+            .replace('{y}', String(impTmpData.header.cblocks_y));
     }
     
     if (elements.impTmpInfo) {
@@ -433,7 +436,7 @@ function updateImportUI() {
                     <td style="padding: 2px 4px; border: 1px solid #222;">${h.x}</td>
                     <td style="padding: 2px 4px; border: 1px solid #222;">${h.y}</td>
                     <td style="padding: 2px 4px; border: 1px solid #222; color: ${h.height > 0 ? 'var(--accent)' : 'inherit'}">${h.height}</td>
-                    <td style="padding: 2px 4px; border: 1px solid #222;">${h.has_extra_data ? 'YES' : 'NO'}</td>
+                    <td style="padding: 2px 4px; border: 1px solid #222;">${h.has_extra_data ? t('btn_yes') : t('btn_no')}</td>
                     <td style="padding: 2px 4px; border: 1px solid #222;">${h.land_type}${getLandTypeName(h.land_type)}</td>
                     <td style="padding: 2px 4px; border: 1px solid #222;">${h.ramp_type}${getRampTypeName(h.ramp_type)}</td>
                 </tr>`;

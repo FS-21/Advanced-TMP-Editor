@@ -34,6 +34,7 @@ export class Tab {
 
         // View Options
         this.showGrid = false;
+        this.gridColor = 'light';
         this.showCenter = false;
         this.isoGrid = 'none';
         this.showBackground = true;
@@ -95,6 +96,7 @@ export const state = {
     canvasW: 800,
     canvasH: 600,
     showGrid: false,
+    gridColor: 'light',
     showCenter: false,
     isoGrid: 'none',
     showBackground: true,

@@ -200,30 +200,60 @@ export function updatePaletteSelectorUI(menuItemSelectorId, node) {
 
 // APPLY PALETTE  (shared by menu items AND manager dialog)
 // ─────────────────────────────────────────────────────────────
+export function isCnCReloadedEnabled() {
+    try {
+        const saved = localStorage.getItem('ate_pref_show_cncreloaded');
+        if (saved !== null) return saved === '1';
+    } catch (e) {}
+    return typeof window !== 'undefined' && typeof window.CnCReloadedMode !== 'undefined'
+        ? Boolean(window.CnCReloadedMode)
+        : true;
+}
+
+export function setCnCReloadedMode(enabled) {
+    const flag = Boolean(enabled);
+    if (typeof window !== 'undefined') window.CnCReloadedMode = flag;
+    try {
+        localStorage.setItem('ate_pref_show_cncreloaded', flag ? '1' : '0');
+    } catch (e) {}
+    const crContainer = document.getElementById('palMenuCnCReloadedContainer');
+    if (crContainer) {
+        const hasPalettes = typeof GAME_PALETTES !== 'undefined' && Array.isArray(GAME_PALETTES.cncreloaded) && GAME_PALETTES.cncreloaded.length > 0;
+        crContainer.style.display = (flag && hasPalettes) ? '' : 'none';
+    }
+    refreshAllPaletteMenus();
+    if (typeof window !== 'undefined' && typeof window.populateStartupPaletteOptions === 'function') {
+        window.populateStartupPaletteOptions();
+    }
+}
+if (typeof window !== 'undefined') {
+    window.isCnCReloadedEnabled = isCnCReloadedEnabled;
+    window.setCnCReloadedMode = setCnCReloadedMode;
+}
+
 export function applyPaletteFromEntry(entry, isManual = true) {
     // entry: treeNode with b64 data
     try {
         if (isManual) {
             state.paletteSelectedManually = true;
         }
-        pushHistory();
         const buffer = base64ToBuffer(entry.b64);
-        parsePaletteData(buffer);   // from main app (ui.js / main.js)
+        parsePaletteData(buffer);   // from main app (file_io.js)
+        state.paletteVersion++; // Signal UI to refresh thumbnails
+        if (isManual && state.tmpData && state.tiles && state.tiles.length > 0) {
+            pushHistory('all');
+        }
         setTimeout(() => {
             if (typeof renderPalette === 'function') renderPalette();
             if (typeof updateCanvasSize === 'function') updateCanvasSize();
             if (typeof renderCanvas === 'function') renderCanvas();
             if (typeof updateTilesList === 'function') updateTilesList();
-            if (typeof updateTilesList === 'function') updateTilesList();
             if (typeof updateUIState === 'function') updateUIState();
         }, 50);
 
-        state.paletteVersion++; // Signal UI to refresh thumbnails
         _appliedPaletteId = entry.id;
         recordUsage(entry);
         refreshPalettesMenuDynamic();
-        
-        // updatePaletteSelectorUI('menuItemPalettes', entry); // Keep main menu bar 'Palette' trigger clean (no icons/labels)
     } catch (e) {
         alert(t('msg_err_apply_pal').replace('{{error}}', e.message));
     }
@@ -513,18 +543,12 @@ function refreshPalettesMenuDynamic() {
             { id: 'palCnCReloadedSubmenu', container: 'palMenuCnCReloadedContainer', key: 'cncreloaded' }
         ];
 
-        // Explicit check for CnCReloadedMode flag
-        const crContainer = document.getElementById('palMenuCnCReloadedContainer');
-        if (crContainer) {
-            if (window.CnCReloadedMode === false) {
-                crContainer.style.display = 'none';
-            }
-        }
-
+        const showReloaded = isCnCReloadedEnabled();
         categories.forEach(cat => {
             const container = document.getElementById(cat.container);
             if (container) {
-                if (GAME_PALETTES[cat.key] && GAME_PALETTES[cat.key].length > 0) {
+                const allowed = (cat.key !== 'cncreloaded') || showReloaded;
+                if (allowed && GAME_PALETTES[cat.key] && GAME_PALETTES[cat.key].length > 0) {
                     container.style.display = '';
                     renderGameSubmenu(cat.id, GAME_PALETTES[cat.key]);
                 } else {
@@ -1016,7 +1040,9 @@ function updateManagerPreview() {
     } else {
         grid.innerHTML = '';
     }
-    if (nameEl) nameEl.textContent = _mgrSelection.size > 1 ? `${_mgrSelection.size} items selected` : '';
+    if (nameEl) nameEl.textContent = _mgrSelection.size > 1
+        ? t('lbl_items_selected').replace('{count}', String(_mgrSelection.size))
+        : '';
     if (applyBtn) applyBtn.disabled = true;
 }
 
@@ -1091,13 +1117,13 @@ async function mgrImportFiles(files, forcedTargetId = null) {
     if (imported > 0) {
         console.log(`Imported ${imported} palette(s)`);
     } else if (files.length > 0) {
-        alert('None of the selected files could be read as valid palettes (JASC-PAL or 768-byte binary).');
+        alert(t('msg_err_no_valid_palettes'));
     }
 }
 
 // ── TOOLBAR ACTIONS ───────────────────────────────────────────
 async function mgrNewFolder() {
-    const name = await showPrompt('NEW FOLDER', 'Enter folder name:');
+    const name = await showPrompt(t('dlg_new_folder_title'), t('msg_enter_folder_name'));
     if (!name || !name.trim()) return;
     const lib = getLib();
     const node = { id: generateId(), name: name.trim(), type: 'folder', children: [] };
@@ -1125,7 +1151,11 @@ async function mgrRename() {
     if (!node) return;
     const isFolder = node.type === 'folder';
     const current = node.name;
-    const newName = await showPrompt('RENAME', `Enter new name for ${isFolder ? 'folder' : 'palette'}:`, current);
+    const newName = await showPrompt(
+        t('dlg_rename_title'),
+        isFolder ? t('msg_enter_new_folder_name') : t('msg_enter_new_palette_name'),
+        current
+    );
     if (!newName || !newName.trim() || newName.trim() === current) return;
     node.name = newName.trim();
     saveLibrary();
@@ -1171,7 +1201,7 @@ async function mgrDelete() {
         const node = findNodeById(lib.custom, id);
         if (node) {
             const strip = node.type === 'palette' ? generatePaletteStripHTML(node) : '';
-            const typeSuffix = node.type === 'folder' ? ' (folder + contents)' : '';
+            const typeSuffix = node.type === 'folder' ? ` (${t('lbl_folder_contents')})` : '';
             names.push(`
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:15px; margin-bottom:4px; width:100%;">
                     <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:400px;" title="${node.name}${typeSuffix}">
@@ -1183,7 +1213,7 @@ async function mgrDelete() {
         }
     });
 
-    const title = `Delete ${_mgrSelection.size} item(s)?`;
+    const title = t('dlg_delete_items_title').replace('{count}', String(_mgrSelection.size));
     const message = `${t("msg_delete_confirm")}<br><br><div style="text-align:left; padding-left:20px; color:#f56565;">${names.join("<br>")}</div><br>${t("msg_cannot_be_undone")}`;
 
     // Dynamic import to avoid circular dependency if possible, though they are usually co-resident
@@ -1229,7 +1259,7 @@ function refreshAllPaletteMenus() {
             }
 
             const info = document.getElementById('newTmpPalInfo');
-            if (info) info.innerText = `Selected: ${node.name}`;
+            if (info) info.innerText = t('lbl_selected_item').replace('{name}', node.name);
 
             updatePaletteSelectorUI('menuItemNewPalettes', node);
 
@@ -1299,7 +1329,7 @@ function _createPaletteSearchFilter(dropdownId) {
     const clearBtn = document.createElement('button');
     clearBtn.className = 'pal-menu-search-clear' + (searchText ? '' : ' hidden');
     clearBtn.innerHTML = '&#10005;';
-    clearBtn.title = 'Clear filter';
+    clearBtn.title = t('tt_clear_filter');
 
     input.addEventListener('input', () => {
         const val = input.value;
@@ -1452,7 +1482,7 @@ function refreshDialogPaletteMenu(dropdownId, onSelect) {
         { id: 'YR', name: 'Yuri\'s Revenge', subId: 'palYrSubmenu_dlg_' + dropdownId, nodes: GAME_PALETTES.yr }
     ];
 
-    const showCnCReloaded = (typeof CnCReloadedMode !== 'undefined' ? CnCReloadedMode : (typeof window.CnCReloadedMode !== 'undefined' ? window.CnCReloadedMode : true));
+    const showCnCReloaded = isCnCReloadedEnabled();
     if (showCnCReloaded && GAME_PALETTES.cncreloaded && GAME_PALETTES.cncreloaded.length > 0) {
         games.push({ id: 'CnCReloaded', name: 'C&C Reloaded', subId: 'palCnCReloadedSubmenu_dlg_' + dropdownId, nodes: GAME_PALETTES.cncreloaded });
     }

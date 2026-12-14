@@ -16,10 +16,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { state } from './state.js';
+import { state, generateId } from './state.js';
 import { elements } from './constants.js';
 import {
-    initMenu, updateMenuState, initRecentFiles,
+    initMenu, updateMenuState, initRecentFiles, syncMenuToggles,
     initTileContextMenuHandlers, showTileContextMenu, hideTileContextMenu,
     getRecentFilePathByName
 } from './menu_handlers.js';
@@ -28,7 +28,7 @@ import {
     setupSubmenusRecursive, setupPaletteMenu, updateMismatchNotification, renderPalette, initHistoryHooks,
     selectAllTiles, deselectAllTiles, invertTileSelection, selectTileAt, selectTilesInRect,
     copySelectedTiles, cutSelectedTiles, pasteTiles, pasteTilesAtEnd, deleteSelectedTiles, updateTileProperties, updateExtraBtnState, updateTileDataTable,
-    showPasteNotification, showConfirm, showChoice
+    showPasteNotification, showConfirm, showChoice, toggleMoveMode, navigateTiles, updatePixelGrid, zoomToSelection
 } from './ui.js';
 import { redo, undo, pushHistory, resetHistoryForFreshOpen } from './history.js';
 import { t, initLanguageSelector } from './translations.js';
@@ -36,8 +36,15 @@ import { initImportTmp, initExportTmp, loadTmpData, parsePaletteBuffer, handleSa
 import { setupColorShiftUIListeners } from './tools.js';
 import { initTabs, updateCurrentTabName, createNewTab, closeTab, switchTab, createBackgroundTabForFile, renderTabs } from './tabs.js';
 import { TmpTsFile } from './tmp_format.js';
-import { getActivePaletteId, getLib, findNodeById, updatePaletteSelectorUI, base64ToBuffer, setActivePaletteId } from './palette_menu.js';
+import {
+    getActivePaletteId, getLib, findNodeById, updatePaletteSelectorUI, base64ToBuffer,
+    setActivePaletteId, applyPaletteById, getMostRecentPaletteId, setCnCReloadedMode, isCnCReloadedEnabled
+} from './palette_menu.js';
 import { isNativeApp, nativeReadFile, nativeGetCliArgs, nativeListenEvent, nativeExitApp, nativeReadClipboardImage, nativeOpenUrl, nativeGetFileModifiedTime, nativeResolveDroppedFiles } from './native_bridge.js';
+import {
+    hk_initHotkeys, hk_syncMenuShortcuts, hk_matchEvent, hk_getBinding,
+    hk_isRecording, hk_isTextInput, hk_hasOpenModal, hk_renderPreferencesUI
+} from './hotkeys.js';
 
 // Toggle UI visibility based on whether project is loaded
 function updateUIState() {
@@ -103,10 +110,11 @@ function init() {
         // Refresh UI when language changes (for dynamically rendered components)
         window.addEventListener('languagechange', () => {
             updateTilesList();
-            updateTilesList();
             renderPalette();
             updateUIState();
             if (typeof refreshPalettesMenuDynamic === 'function') refreshPalettesMenuDynamic();
+            if (typeof hk_syncMenuShortcuts === 'function') hk_syncMenuShortcuts();
+            if (typeof hk_renderPreferencesUI === 'function') hk_renderPreferencesUI();
         });
 
         // Initialize Circular Dependencies Hooks
@@ -145,10 +153,39 @@ function init() {
         setupPaletteMenu();
         console.log("TRACE: Palette Menu initialized");
 
+        // Apply saved startup preferences
+        try {
+            if (typeof setCnCReloadedMode === 'function') {
+                setCnCReloadedMode(isCnCReloadedEnabled());
+            }
+            if (localStorage.getItem('ate_pref_show_grid') === '1') {
+                state.showGrid = true;
+                if (!state.gridColor) state.gridColor = 'light';
+            }
+            if (localStorage.getItem('ate_pref_show_game_grid') === '1') {
+                state.showGameGrid = true;
+            }
+            const startupPal = localStorage.getItem('ate_pref_startup_pal') || 'remember';
+            if (startupPal === 'remember') {
+                const recentId = getMostRecentPaletteId();
+                if (recentId) applyPaletteById(recentId, false);
+            } else if (startupPal && startupPal !== 'none') {
+                applyPaletteById(startupPal, false);
+            }
+            if (state.activeTabIndex >= 0 && state.tabs && state.tabs[state.activeTabIndex]) {
+                state.saveToTab(state.tabs[state.activeTabIndex]);
+            }
+        } catch (prefErr) {
+            console.warn('[Preferences] Failed to apply startup preferences:', prefErr);
+        }
+
         initRecentFiles();
         console.log("TRACE: Recent Files initialized");
         
         if (typeof initTileContextMenuHandlers === 'function') initTileContextMenuHandlers();
+        hk_initHotkeys();
+        updatePixelGrid();
+        syncMenuToggles();
 
         renderOverlay(); // Initialize selection button states
         updateUIState(); // Set initial state (disabled menus if no project)
@@ -248,38 +285,24 @@ window.addEventListener('keyup', (e) => {
 });
 
 let isDraggingTiles = false;
+let dragTilesMoved = false;
 let dragTilesStart = null;
 let lastDragTilesPos = null;
 
 function setupEventListeners() {
-    // Shortcuts
+    // Shortcuts (dispatched through js/hotkeys.js)
     window.addEventListener('keydown', async (e) => {
         if (!e.key) return;
+        if (hk_isRecording()) return;
+        if (hk_hasOpenModal()) return;
+        if (hk_isTextInput(e.target)) return;
+
         const k = e.key.toLowerCase();
         const ctrl = e.ctrlKey || e.metaKey;
 
-        // Desktop / Reserved Shortcuts: Ctrl+W, Ctrl+Tab, F5 protection
-        if ((ctrl && k === 'w') || (ctrl && (k === 'f4' || e.code === 'F4'))) {
-            e.preventDefault();
-            if (typeof closeTab === 'function') {
-                closeTab(state.activeTabIndex);
-            }
-            return;
-        }
-
-        if (ctrl && k === 'tab') {
-            e.preventDefault();
-            if (state.tabs && state.tabs.length > 1) {
-                const nextIdx = e.shiftKey
-                    ? (state.activeTabIndex - 1 + state.tabs.length) % state.tabs.length
-                    : (state.activeTabIndex + 1) % state.tabs.length;
-                switchTab(nextIdx);
-            }
-            return;
-        }
-
+        // Desktop F5 / Ctrl+R protection when unsaved changes exist
         if (isNativeApp() && (e.key === 'F5' || (ctrl && k === 'r'))) {
-            const hasUnsaved = state.tabs && state.tabs.some(t => t.hasChanges);
+            const hasUnsaved = state.tabs && state.tabs.some(tb => tb.hasChanges);
             if (hasUnsaved) {
                 e.preventDefault();
                 console.log('[App] F5/Ctrl+R blocked due to unsaved changes');
@@ -287,174 +310,185 @@ function setupEventListeners() {
             }
         }
 
-        if (k === 'g' && !ctrl) {
-            state.showGrid = !state.showGrid;
-            updatePixelGrid();
-            syncMenuToggles();
-        }
+        const matchedAction = hk_matchEvent(e);
+        if (matchedAction) {
+            const id = matchedAction.id;
+            const hasProject = !!state.tmpData;
 
-        if (ctrl && k === 'z') {
-            e.preventDefault();
-            if (e.shiftKey) redo(); else undo();
-        } else if (ctrl && k === 'y') {
-            e.preventDefault(); redo();
-        }
-
-        if (ctrl && k === 's') {
-            e.preventDefault();
-            if (e.altKey) {
-                if (typeof handleSaveAll === 'function') handleSaveAll();
-            } else if (e.shiftKey) {
-                if (typeof handleExportTmp === 'function') handleExportTmp();
-            } else {
-                if (typeof handleSaveTmp === 'function') handleSaveTmp();
+            if (!matchedAction.allowInEmpty && !hasProject) {
+                return;
             }
+
+            // Allow native paste event when Paste Full remains on Ctrl+V
+            if (id === 'edit.pasteFull' && hk_getBinding('edit.pasteFull') === 'Ctrl+V') {
+                return;
+            }
+
+            e.preventDefault();
+
+            switch (id) {
+                case 'file.new':
+                    openNewTmpDialog();
+                    return;
+                case 'file.open': {
+                    const btnOpen = document.getElementById('menuOpen');
+                    if (btnOpen) btnOpen.click();
+                    else openOpenTmpDialog();
+                    return;
+                }
+                case 'file.save':
+                    if (typeof handleSaveTmp === 'function') handleSaveTmp();
+                    return;
+                case 'file.saveAs':
+                    if (typeof handleExportTmp === 'function') handleExportTmp();
+                    return;
+                case 'file.saveAll':
+                    if (typeof handleSaveAll === 'function') handleSaveAll();
+                    return;
+                case 'file.closeTab':
+                    if (typeof closeTab === 'function') closeTab(state.activeTabIndex);
+                    return;
+                case 'file.nextTab':
+                    if (state.tabs && state.tabs.length > 1) {
+                        switchTab((state.activeTabIndex + 1) % state.tabs.length);
+                    }
+                    return;
+                case 'file.prevTab':
+                    if (state.tabs && state.tabs.length > 1) {
+                        switchTab((state.activeTabIndex - 1 + state.tabs.length) % state.tabs.length);
+                    }
+                    return;
+
+                case 'edit.undo':
+                    undo();
+                    return;
+                case 'edit.redo':
+                    redo();
+                    return;
+                case 'edit.cut':
+                    cutSelectedTiles();
+                    return;
+                case 'edit.copyFull':
+                    copySelectedTiles('full');
+                    return;
+                case 'edit.pasteFull':
+                    pasteTiles(false, 'full', true);
+                    return;
+                case 'edit.pasteIntoFull':
+                    pasteTiles(true, 'full', true);
+                    return;
+                case 'edit.delete':
+                    deleteSelectedTiles();
+                    return;
+
+                case 'copy.onlyCell': copySelectedTiles('only_cell'); return;
+                case 'copy.onlyExtra': copySelectedTiles('only_extra'); return;
+                case 'copy.imgCell': copySelectedTiles('img_cell'); return;
+                case 'copy.imgExtra': copySelectedTiles('img_extra'); return;
+                case 'copy.imgMerged': copySelectedTiles('img_merged'); return;
+                case 'copy.imgTotal': copySelectedTiles('img_total'); return;
+                case 'copy.zCell': copySelectedTiles('z_cell'); return;
+                case 'copy.zExtra': copySelectedTiles('z_extra'); return;
+                case 'copy.zMerged': copySelectedTiles('z_merged'); return;
+                case 'copy.zTotal': copySelectedTiles('z_total'); return;
+
+                case 'paste.imgCell': pasteTiles(false, 'img_cell', true); return;
+                case 'paste.imgExtra': pasteTiles(false, 'img_extra', true); return;
+                case 'paste.imgMerged': pasteTiles(false, 'img_merged', true); return;
+                case 'paste.imgTotal': pasteTiles(false, 'img_total', true); return;
+                case 'paste.zCell': pasteTiles(false, 'z_cell', true); return;
+                case 'paste.zExtra': pasteTiles(false, 'z_extra', true); return;
+                case 'paste.zMerged': pasteTiles(false, 'z_merged', true); return;
+                case 'paste.zTotal': pasteTiles(false, 'z_total', true); return;
+
+                case 'sel.all': selectAllTiles(); return;
+                case 'sel.deselect': deselectAllTiles(); return;
+                case 'sel.invert': invertTileSelection(); return;
+                case 'sel.zoomTo': zoomToSelection(); return;
+
+                case 'view.zoomIn': {
+                    const b = document.getElementById('menuZoomIn');
+                    if (b) b.click();
+                    return;
+                }
+                case 'view.zoomOut': {
+                    const b = document.getElementById('menuZoomOut');
+                    if (b) b.click();
+                    return;
+                }
+                case 'view.zoom100': {
+                    const b = document.getElementById('menuZoom100');
+                    if (b) b.click();
+                    return;
+                }
+                case 'view.toggleGrid':
+                    state.showGrid = !state.showGrid;
+                    if (state.showGrid && !state.gridColor) state.gridColor = 'light';
+                    updatePixelGrid();
+                    syncMenuToggles();
+                    return;
+                case 'view.gridLight':
+                    if (state.showGrid && state.gridColor === 'light') {
+                        state.showGrid = false;
+                    } else {
+                        state.showGrid = true;
+                        state.gridColor = 'light';
+                    }
+                    updatePixelGrid();
+                    syncMenuToggles();
+                    return;
+                case 'view.gridDark':
+                    if (state.showGrid && state.gridColor === 'dark') {
+                        state.showGrid = false;
+                    } else {
+                        state.showGrid = true;
+                        state.gridColor = 'dark';
+                    }
+                    updatePixelGrid();
+                    syncMenuToggles();
+                    return;
+                case 'view.toggleGameGrid':
+                    state.showGameGrid = !state.showGameGrid;
+                    recomputeWorldBoundsFromState();
+                    renderCanvas();
+                    syncMenuToggles();
+                    return;
+                case 'view.toggleFlatCells': {
+                    const b = document.getElementById('menuToggleFlatCells');
+                    if (b) b.click();
+                    return;
+                }
+                case 'view.toggleTileTable': {
+                    const b = document.getElementById('menuToggleTileTable');
+                    if (b) b.click();
+                    return;
+                }
+                case 'view.toggleBackground': {
+                    const b = document.getElementById('menuToggleBackground');
+                    if (b) b.click();
+                    return;
+                }
+
+                case 'tiles.moveMode':
+                    toggleMoveMode();
+                    return;
+                case 'tiles.prev':
+                    navigateTiles(-1);
+                    return;
+                case 'tiles.next':
+                    navigateTiles(1);
+                    return;
+            }
+        }
+
+        if (k === 'backspace' && state.selection) {
+            e.preventDefault();
+            fillSelection();
             return;
         }
 
-        // Consolidated Shortcuts
-        if (ctrl && k === 'a') {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-            e.preventDefault();
-            selectAllTiles();
-        }
-        if (ctrl && k === 'c') {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-            e.preventDefault();
-            copySelectedTiles('full');
-        }
-        if (ctrl && k === 'x') {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-            e.preventDefault();
-            cutSelectedTiles();
-        }
-        if (ctrl && k === 'd') {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-            e.preventDefault();
-            deselectAllTiles();
-        }
-        if (ctrl && k === 'i') {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-            e.preventDefault();
-            invertTileSelection();
-        }
-        if (k === 'delete') {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-            e.preventDefault();
-            deleteSelectedTiles();
-        }
-        if (k === 'backspace') {
-            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
-            e.preventDefault();
-            fillSelection();
-        }
-        if (ctrl && k === 'b') {
-            e.preventDefault();
-            zoomToSelection();
-        }
-        let digitStr = '';
-        if (e.code && e.code.startsWith('Digit') && e.code.length === 6) {
-            digitStr = e.code.charAt(5);
-        } else if (e.code && e.code.startsWith('Numpad') && e.code.length === 7) {
-            digitStr = e.code.charAt(6);
-        } else if (k >= '0' && k <= '9') {
-            digitStr = k; 
-        }
-
-        // --- IMAGE & Z-DATA SHORTCUTS (1-8) ---
-        if (digitStr >= '1' && digitStr <= '8') {
-            const num = parseInt(digitStr);
-            if (e.shiftKey && !ctrl && !e.altKey) {
-                e.preventDefault();
-                const modes = ['img_cell', 'img_extra', 'img_merged', 'img_total', 'z_cell', 'z_extra', 'z_merged', 'z_total'];
-                copySelectedTiles(modes[num - 1]);
-                return;
-            }
-            if (e.altKey && !ctrl && !e.shiftKey) {
-                e.preventDefault();
-                const modes = ['img_cell', 'img_extra', 'img_merged', 'img_total', 'z_cell', 'z_extra', 'z_merged', 'z_total'];
-                pasteTiles(false, modes[num - 1]);
-                return;
-            }
-        }
-
-        // --- TECHNICAL DATA COPY (CTRL + 1-2) ---
-        if (ctrl && !e.shiftKey && !e.altKey) {
-            if (digitStr === '1') {
-                e.preventDefault();
-                copySelectedTiles('only_cell');
-            }
-            if (digitStr === '2') {
-                e.preventDefault();
-                copySelectedTiles('only_extra');
-            }
-        }
-        if (ctrl && k === '0') {
-            e.preventDefault();
-            const btn = document.getElementById('menuShowCenter');
-            if (btn) btn.click();
-        }
-        if (ctrl && k === 's') {
-            e.preventDefault();
-            if (e.shiftKey) {
-                showExportDialog();
-            } else {
-                handleSaveTmp();
-            }
-        }
-        if (ctrl && k === 'n') {
-            e.preventDefault();
-            openNewTmpDialog();
-        }
-        if (ctrl && k === 'o') {
-            e.preventDefault();
-            if (elements.importTmpDialog) elements.importTmpDialog.showModal();
-        }
-
-        /* Removed in TMP Editor
-        if (e.altKey && k === 'q') {
-            e.preventDefault();
-            openPreview();
-        }
-        */
-
-        /* Removed in TMP Editor
-        if (e.altKey && k === 'i') {
-            e.preventDefault();
-            const btn = document.getElementById('menuFixShadows');
-            if (btn && !btn.classList.contains('disabled')) btn.click();
-        }
-        */
-
-        if (ctrl && k === 'l') {
-            e.preventDefault();
-            const btn = document.getElementById('toggleGridColor');
-            if (btn) btn.click();
-        }
-
-        if (k === 'f2') {
-            e.preventDefault();
-            renameActiveLayer();
-        }
-
-        if (['input', 'textarea', 'select'].includes(document.activeElement.tagName.toLowerCase())) return;
-
-        if (!ctrl) {
-            if (k === 'm') {
-                if (activeTool === 'movePixels') setTool('moveSelectionArea');
-                else setTool('movePixels');
-            }
-            if (k === 's') setTool('select');
-            if (k === 'n') setTool('lasso');
-            if (k === 'w') setTool('wand');
-            if (k === 'i') setTool('picker');
-        }
-        // Removed redundant deleteSelection call here, it's handled by 'delete' key
-        // if (k === 'delete' && state.selection) deleteSelection();
-
-        // Keyboard Nudge (Arrow Keys)
+        // Keyboard Nudge & Tile List Navigation (Arrow Keys)
         if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-            // If in move mode, move selection area/pixels
             if (state.moveMode && state.selection) {
                 e.preventDefault();
                 if (!state.isMovingSelection && !state.floatingSelection) {
@@ -473,13 +507,13 @@ function setupEventListeners() {
                     state.selection.x = state.floatingSelection.x;
                     state.selection.y = state.floatingSelection.y;
 
+                    pushHistory([state.currentTileIdx]);
                     renderCanvas();
                     renderOverlay();
                     updateActiveLayerPreview();
                     try { updateTilesList(); } catch (err) { }
                 }
             } else if (!state.moveMode && (k === 'arrowup' || k === 'arrowdown')) {
-                // If NOT in move mode, use arrows to navigate the visible cells list/data table
                 e.preventDefault();
                 const dir = (k === 'arrowup') ? -1 : 1;
                 navigateTiles(dir);
@@ -693,9 +727,9 @@ function setupEventListeners() {
             const hitIdx = pickTileIndexAt(x, y);
             if (hitIdx !== -1 && state.tileSelection.has(hitIdx)) {
                 isDraggingTiles = true;
+                dragTilesMoved = false;
                 dragTilesStart = { x, y };
                 lastDragTilesPos = { x, y };
-                pushHistory();
                 return;
             }
         }
@@ -894,7 +928,7 @@ function setupEventListeners() {
                 if (foundIdx !== null) {
                     const c = state.palette[foundIdx];
                     if (tooltip && c) {
-                        tooltip.innerHTML = `<div class="tooltip-index">${foundIdx}</div><div class="tooltip-rgb">RGB: ${c.r}, ${c.g}, ${c.b}</div>`;
+                        tooltip.innerHTML = `<div class="tooltip-index">${foundIdx}</div><div class="tooltip-rgb">${t('tt_rgb')}: ${c.r}, ${c.g}, ${c.b}</div>`;
                         tooltip.style.left = (e.clientX + 15) + 'px';
                         tooltip.style.top = (e.clientY + 15) + 'px';
                         tooltip.classList.add('active');
@@ -928,6 +962,7 @@ function setupEventListeners() {
             const dx = x - lastDragTilesPos.x;
             const dy = y - lastDragTilesPos.y;
             if (dx !== 0 || dy !== 0) {
+                dragTilesMoved = true;
                 if (state.bondSelection) {
                     const selected = Array.from(state.tileSelection);
                     for (const idx of selected) {
@@ -981,9 +1016,16 @@ function setupEventListeners() {
         state.currentY = y;
 
         if (isDraggingTiles) {
+            const didMove = dragTilesMoved;
             isDraggingTiles = false;
+            dragTilesMoved = false;
             dragTilesStart = null;
             lastDragTilesPos = null;
+            if (didMove) {
+                pushHistory('all');
+                updateTileDataTable();
+                updateTilesList();
+            }
             return;
         }
 
@@ -1162,19 +1204,26 @@ function setupEventListeners() {
     if (elements.btnAddTile) elements.btnAddTile.onclick = () => addTile();
     if (elements.btnNewExtra) elements.btnNewExtra.onclick = () => createExtraDataForSelected();
     if (elements.btnDuplicateTile) elements.btnDuplicateTile.onclick = () => {
-        pushHistory();
         const selected = Array.from(state.tileSelection).sort((a, b) => a - b);
+        if (selected.length === 0) return;
         const newTiles = [];
         for (const idx of selected) {
-            const t = state.tiles[idx];
+            const tile = state.tiles[idx];
+            if (!tile) continue;
             newTiles.push({
-                ...t, id: generateId(),
-                data: new Uint8Array(t.data),
-                extraImageData: t.extraImageData ? new Uint8Array(t.extraImageData) : null,
-                _v: (t._v || 0) + 1
+                ...tile,
+                id: generateId(),
+                tileHeader: tile.tileHeader ? { ...tile.tileHeader } : null,
+                data: tile.data ? new Uint8Array(tile.data) : null,
+                zData: tile.zData ? new Uint8Array(tile.zData) : null,
+                extraImageData: tile.extraImageData ? new Uint8Array(tile.extraImageData) : null,
+                extraZData: tile.extraZData ? new Uint8Array(tile.extraZData) : null,
+                damagedData: tile.damagedData ? new Uint8Array(tile.damagedData) : null,
+                _v: (tile._v || 0) + 1
             });
         }
-        const insertAt = selected.length > 0 ? selected[selected.length - 1] + 1 : state.tiles.length;
+        if (newTiles.length === 0) return;
+        const insertAt = selected[selected.length - 1] + 1;
         state.tiles.splice(insertAt, 0, ...newTiles);
 
         // Update selection to new tiles
@@ -1182,6 +1231,7 @@ function setupEventListeners() {
         for (let i = 0; i < newTiles.length; i++) state.tileSelection.add(insertAt + i);
         state.currentTileIdx = insertAt;
 
+        pushHistory('all');
         updateTilesList();
         renderCanvas();
     };
@@ -1390,7 +1440,7 @@ async function openNewTmpDialog() {
             updatePaletteSelectorUI('menuItemNewPalettes', node);
 
             const info = document.getElementById('newTmpPalInfo');
-            if (info) info.innerText = `Selected: ${node.name}`;
+            if (info) info.innerText = t('lbl_selected_item').replace('{name}', node.name);
 
             if (typeof renderPaletteSimple === 'function') {
                 renderPaletteSimple(palArray, document.getElementById('newTmpPalPreview'));
@@ -1657,7 +1707,7 @@ function initNewTmpDialog() {
                 state.tileSelection.add(0);
 
                 state.newFileCounter++;
-                updateCurrentTabName(`New File ${state.newFileCounter}`, true);
+                updateCurrentTabName(t('lbl_new_file_num').replace('{num}', String(state.newFileCounter)), true);
 
                 // SYNC STATE TO TAB IMMEDIATELY
                 if (state.activeTabIndex !== -1) {
@@ -1827,10 +1877,11 @@ window.addEventListener('wheel', (e) => {
 
 window.addEventListener('keydown', (e) => {
     if (!e.key) return;
+    if (hk_isRecording()) return;
+    if (hk_hasOpenModal() || hk_isTextInput(e.target)) return;
     const k = e.key.toLowerCase();
-    if (e.ctrlKey && (k === '+' || k === '=' || k === '-' || k === '0')) {
-        // We still allow Ctrl+0 via our main shortcut listener so it triggers the "Center" button,
-        // but this stops the browser's native zoom reset.
+    if ((e.ctrlKey || e.metaKey) && (k === '+' || k === '=' || k === '-' || k === '0' || e.code === 'Equal' || e.code === 'Minus' || e.code === 'NumpadAdd' || e.code === 'NumpadSubtract')) {
+        // Prevent browser native zoom while allowing application hotkeys to handle zoom
         e.preventDefault();
     }
 }, { capture: true, passive: false });
@@ -2018,6 +2069,7 @@ export async function openFilesBatch(files, fileHandles = [], filePaths = []) {
 
     // Scan files and collect all valid TMP files with progress reporting
     const validEntries = [];
+    let lastParseError = '';
     for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const handle = (fileHandles && fileHandles[i]) || null;
@@ -2086,9 +2138,11 @@ export async function openFilesBatch(files, fileHandles = [], filePaths = []) {
                     validEntries.push({ file, handle, filePath, buffer, tmpData });
                 }
             } catch (pErr) {
+                lastParseError = (pErr && pErr.message) ? pErr.message : String(pErr);
                 console.warn(`[openFilesBatch] Skipping non-TMP file: ${file.name}`, pErr);
             }
         } catch (err) {
+            lastParseError = (err && err.message) ? err.message : String(err);
             console.error("Error reading file in selection:", file.name, err);
         }
     }
@@ -2098,7 +2152,8 @@ export async function openFilesBatch(files, fileHandles = [], filePaths = []) {
             if (typeof batchDialog.close === 'function') batchDialog.close();
             else batchDialog.removeAttribute('open');
         }
-        alert(t('msg_err_parse_tmp') || "No valid Westwood TMP files were detected among the selected items.");
+        const detail = lastParseError || t('msg_err_no_valid_tmp');
+        alert(t('msg_err_parse_tmp').replace('{{error}}', detail).replace('{error}', detail));
         return;
     }
 
@@ -2335,11 +2390,10 @@ window.addEventListener('focus', async () => {
     const diskMtime = await nativeGetFileModifiedTime(curTab.filePath);
     if (diskMtime && diskMtime > curTab.fileLastModified + 2000) {
         curTab.fileLastModified = diskMtime;
-        const fileName = curTab.fileName || 'archivo';
-        const promptMsg = (t('msg_file_modified_disk') || "El archivo '{file}' ha sido modificado externamente por otro programa. ¿Desea recargarlo desde el disco?")
-            .replace('{file}', fileName);
+        const fileName = curTab.fileName || t('lbl_file');
+        const promptMsg = t('msg_file_modified_disk').replace('{file}', fileName);
         const reloadConfirmed = await showConfirm(
-            t('dlg_reload_file_title') || 'Archivo modificado externamente',
+            t('dlg_reload_file_title'),
             promptMsg
         );
         if (reloadConfirmed) {

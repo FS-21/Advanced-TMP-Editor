@@ -467,7 +467,7 @@ export function handlePaletteSelect(e) {
 
             const info = document.getElementById('squareFillInfo');
             if (info) {
-                info.innerText = `${state.translations.tt_idx}: ${idx} (${color.r},${color.g},${color.b})`;
+                info.innerText = `${t('tt_idx')}: ${idx} (${color.r},${color.g},${color.b})`;
             }
 
             state.isPickingSquareFill = false;
@@ -515,8 +515,8 @@ export function setColor(idx) {
 
     const txt = document.getElementById('primaryColorIdx');
     if (txt) {
-        if (color) txt.innerText = `${state.translations.tt_idx}: ${idx} (${color.r},${color.g},${color.b})`;
-        else txt.innerText = `${state.translations.tt_idx}: ${idx} (${state.translations.tt_empty})`;
+        if (color) txt.innerText = `${t('tt_idx')}: ${idx} (${color.r},${color.g},${color.b})`;
+        else txt.innerText = `${t('tt_idx')}: ${idx} (${t('tt_empty')})`;
     }
 
 
@@ -1582,19 +1582,6 @@ function _updateTilesListImmediate() {
                 selectTile(-1);
             }
         });
-        elements.tilesList.addEventListener('keydown', (e) => {
-            if (e.ctrlKey || e.metaKey) {
-                if (e.key === 'a' || e.key === 'A') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    selectAllTiles();
-                } else if (e.key === 'i' || e.key === 'I') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    invertTileSelection();
-                }
-            }
-        });
 
         elements.tilesList._hasScrollListener = true;
     }
@@ -2022,42 +2009,27 @@ export function selectTilePart(idx, subType, isCtrl, isShift) {
         updateCanvasSize();
         renderCanvas();
     });
-    
-    pushHistory([]);
 }
 
 function scrollTileIntoView(key) {
     if (!elements.tilesList) return;
-    const populated = state.tiles
-        .map((tile, originalIdx) => ({ tile, originalIdx }))
-        .filter(item => item.tile && item.tile.tileHeader !== null);
-
-    let itemsInfo = [];
-    let currentTop = 0;
-    populated.forEach(info => {
-        const { tile, originalIdx } = info;
-        const h0 = Math.max(42, state.cy + 18);
-        itemsInfo.push({ key: `${originalIdx}_base`, top: currentTop, h: h0 });
-        currentTop += h0 + 4;
-
-        if (tile.tileHeader.has_extra_data && tile.extraImageData) {
-            const h1 = Math.max(42, tile.tileHeader.cy_extra + 18);
-            itemsInfo.push({ key: `${originalIdx}_extra`, top: currentTop, h: h1 });
-            currentTop += h1 + 4;
+    requestAnimationFrame(() => {
+        const list = elements.tilesList;
+        if (list) {
+            const el = list.querySelector(`[data-key="${key}"]`);
+            if (el && typeof el.scrollIntoView === 'function') {
+                el.scrollIntoView({ block: 'nearest' });
+            }
+        }
+        const tableBody = elements.tileDataTableBody;
+        if (tableBody && elements.tileDataTablePanel && elements.tileDataTablePanel.style.display !== 'none') {
+            const tileIdx = String(key).split('_')[0];
+            const row = tableBody.querySelector(`tr[data-idx="${tileIdx}"]`);
+            if (row && typeof row.scrollIntoView === 'function') {
+                row.scrollIntoView({ block: 'nearest' });
+            }
         }
     });
-
-    const target = itemsInfo.find(it => it.key === key);
-    if (!target) return;
-
-    const st = elements.tilesList.scrollTop;
-    const ch = elements.tilesList.clientHeight;
-
-    if (target.top < st) {
-        elements.tilesList.scrollTop = target.top - 10;
-    } else if (target.top + target.h > st + ch) {
-        elements.tilesList.scrollTop = target.top + target.h - ch + 10;
-    }
 }
 
 export function selectTile(idx) {
@@ -2076,16 +2048,15 @@ export function selectTile(idx) {
     }
 
     updateTilesList();
+    if (idx !== -1) scrollTileIntoView(`${idx}_base`);
     updateExtraBtnState();
     updateTileProperties();
     
-    // Ensure the browser has completed any layout shifts (sidebar hiding) before updating bounds and rendering
+    // Ensure layout shifts settle before updating bounds and rendering
     requestAnimationFrame(() => {
         updateCanvasSize();
         renderCanvas();
     });
-    
-    pushHistory([]);
 }
 
 export function toggleTileSelection(idx) {
@@ -2112,8 +2083,6 @@ export function toggleTileSelection(idx) {
         updateCanvasSize();
         renderCanvas();
     });
-    
-    pushHistory([]);
 }
 
 export function selectTileRange(start, end) {
@@ -2144,8 +2113,6 @@ export function selectTileRange(start, end) {
         updateCanvasSize();
         renderCanvas();
     });
-
-    pushHistory([]);
 }
 
 /**
@@ -2171,8 +2138,6 @@ export function selectAllTiles() {
         updateCanvasSize();
         renderCanvas();
     });
-
-    pushHistory([]);
 }
 
 /**
@@ -2204,8 +2169,6 @@ export function invertTileSelection() {
         updateCanvasSize();
         renderCanvas();
     });
-
-    pushHistory([]);
 }
 
 /**
@@ -2219,7 +2182,7 @@ export function deselectAllTiles() {
     updateTilesList();
     updateTileProperties();
     
-    // Use RAF to ensure the layout shift (hiding the right panel) has settled before updating the viewport and rendering.
+    // Use RAF to ensure layout shift settles before updating viewport and rendering
     requestAnimationFrame(() => {
         updateCanvasSize();
         renderCanvas();
@@ -2227,7 +2190,6 @@ export function deselectAllTiles() {
 
     updateExtraBtnState();
     updateTileDataTable();
-    pushHistory([]);
 }
 
 function _getVisibleItems() {
@@ -2260,7 +2222,6 @@ export function selectTileBounds(idx) {
 export function reorderTiles(targetIdx) {
     if (state.tileSelection.size === 0) return;
 
-    pushHistory();
     const selectedIndices = Array.from(state.tileSelection).sort((a, b) => a - b);
     const selectedTiles = selectedIndices.map(i => state.tiles[i]);
 
@@ -2315,6 +2276,7 @@ export function reorderTiles(targetIdx) {
         }
     }
 
+    pushHistory('all');
     updateTilesList();
     renderCanvas();
 }
@@ -2331,11 +2293,13 @@ export function implantExtraData(srcIdx, destIdx) {
     if (!srcTile.tileHeader.has_extra_data) return;
     if (destTile.tileHeader.has_extra_data) return;
 
-    pushHistory();
-    
     // Transfer data buffers
     destTile.extraImageData = srcTile.extraImageData;
     destTile.extraZData = srcTile.extraZData;
+    destTile._extraImg_cx = srcTile._extraImg_cx;
+    destTile._extraImg_cy = srcTile._extraImg_cy;
+    destTile._extraZ_cx = srcTile._extraZ_cx;
+    destTile._extraZ_cy = srcTile._extraZ_cy;
     
     // Transfer header metadata
     destTile.tileHeader.has_extra_data = 1;
@@ -2350,10 +2314,17 @@ export function implantExtraData(srcIdx, destIdx) {
     srcTile.tileHeader.has_extra_data = 0;
     srcTile.extraImageData = null;
     srcTile.extraZData = null;
+    srcTile._extraImg_cx = 0;
+    srcTile._extraImg_cy = 0;
+    srcTile._extraZ_cx = 0;
+    srcTile._extraZ_cy = 0;
     srcTile.tileHeader.cx_extra = 0;
     srcTile.tileHeader.cy_extra = 0;
     srcTile.tileHeader.x_extra = 0;
     srcTile.tileHeader.y_extra = 0;
+
+    srcTile._v = (srcTile._v || 0) + 1;
+    destTile._v = (destTile._v || 0) + 1;
 
     // Update selection to focus on the newly implanted data
     state.subSelection.clear();
@@ -2362,6 +2333,7 @@ export function implantExtraData(srcIdx, destIdx) {
     state.currentTileIdx = destIdx;
     state.currentTileKey = newKey;
     
+    pushHistory('all');
     updateTilesList();
     updateTileProperties();
     renderCanvas();
@@ -2622,8 +2594,6 @@ export function selectTilesInRect(x1, y1, x2, y2, isCtrl = false) {
         updateCanvasSize();
         renderCanvas();
     });
-
-    pushHistory([]);
 }
 
 
@@ -2666,10 +2636,10 @@ export function moveSelectedTilesUp() {
     }
 
     if (moved) {
-        pushHistory('all'); 
         state.tiles = newTiles;
         state.tileSelection = newSelection;
         state.currentTileIdx = Array.from(newSelection)[0];
+        pushHistory('all');
         updateTilesList();
         renderCanvas();
     }
@@ -2710,10 +2680,10 @@ export function moveSelectedTilesDown() {
     }
 
     if (moved) {
-        pushHistory('all');
         state.tiles = newTiles;
         state.tileSelection = newSelection;
         state.currentTileIdx = Array.from(newSelection)[0];
+        pushHistory('all');
         updateTilesList();
         renderCanvas();
     }
@@ -2721,9 +2691,9 @@ export function moveSelectedTilesDown() {
 
 /**
  * Navigates to the next/previous tile in the visible list (sidebar/table)
- * Used by keyboard shortcuts when not in Move Mode.
  */
 export function navigateTiles(dir) {
+    if (!state.tmpData || !Array.isArray(state.tiles) || state.tiles.length === 0) return;
     const validIndices = state.tiles
         .map((t, i) => ({ t, i }))
         .filter(item => item.t && item.t.tileHeader !== null)
@@ -2880,8 +2850,6 @@ export async function deleteSelectedTiles(skipConfirm = false) {
         if (!confirmed) return;
     }
 
-    pushHistory();
-
     // 1. Clear extra data for those where ONLY extra was selected
     indicesToClearExtra.forEach(idx => {
         const t = state.tiles[idx];
@@ -2893,6 +2861,11 @@ export async function deleteSelectedTiles(skipConfirm = false) {
             t.tileHeader.y_extra = 0;
             t.extraImageData = null;
             t.extraZData = null;
+            t._extraImg_cx = 0;
+            t._extraImg_cy = 0;
+            t._extraZ_cx = 0;
+            t._extraZ_cy = 0;
+            t._v = (t._v || 0) + 1;
             
             if (state.currentTileKey === `${idx}_extra`) {
                 state.currentTileKey = `${idx}_base`;
@@ -2923,6 +2896,7 @@ export async function deleteSelectedTiles(skipConfirm = false) {
         state.currentTileKey = null;
     }
 
+    pushHistory('all');
     updateTilesList();
     renderCanvas();
     updateMismatchNotification();
@@ -2938,7 +2912,7 @@ export async function showDeleteConfirmation(items) {
     const btnCancel = document.getElementById('btnDeleteConfirmCancel');
     const titleEl = document.getElementById('deleteConfirmTitle');
     
-    if (!dialog || !listEl) return confirm("Delete selected items?");
+    if (!dialog || !listEl) return confirm(t('msg_confirm_deletion_multi'));
 
     // Update title based on count
     const total = items.length;
@@ -3477,7 +3451,7 @@ export async function copySelectedTiles(mode = 'full') {
 
         } catch (err) {
             console.error("Copy failed:", err);
-            showPasteNotification(`Copy Error: ${err.message}`, 'error');
+            showPasteNotification(t('msg_err_copy').replace('{error}', err.message), 'error');
         }
     }
 }
@@ -3829,7 +3803,6 @@ window.processSystemImagePaste = processSystemImagePaste;
 /** Helper for partial data overwriting (Only Cell, Only Extra) */
 function _pastePartialDataIntoSelectedTiles(mode) {
     if (!state.tileClipboard || state.tileClipboard.length === 0) return;
-    pushHistory();
     const sortedTarget = Array.from(state.tileSelection).sort((a, b) => a - b);
     
     sortedTarget.forEach((targetIdx, i) => {
@@ -3999,12 +3972,14 @@ function _pastePartialDataIntoSelectedTiles(mode) {
                 tHeader.y_extra = clean(tHeader.y) + offY;
                 tHeader.has_extra_data = (target.extraImageData || target.extraZData) ? 1 : 0;
 
-                // IMPORTANT: Refresh derived properties (Bounding Box, itemMinX, etc.)
+                // Refresh derived properties (Bounding Box, itemMinX, etc.)
                 target._v = (target._v || 0) + 1;
                 moveTileBy(targetIdx, 0, 0, false);
             }
         }
+        target._v = (target._v || 0) + 1;
     });
+    pushHistory(sortedTarget.length > 0 ? sortedTarget : 'all');
     recomputeWorldBoundsFromState();
     renderCanvas();
     recenterOnSelectedTiles();
@@ -4026,10 +4001,7 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
     const h = imgData.height;
     const pixels = imgData.data;
     const targets = isForced ? Array.from(state.tileSelection) : [];
-    
-    // Pass appropriate indices to pushHistory so undo stack properly isolates the changes!
     const isTotal = mode.includes('total');
-    pushHistory(isTotal ? 'all' : (targets.length > 0 ? targets : null));
     
     console.log(`[_pasteFromImageBuffer] Input: ${w}x${h}, Mode: ${mode}, Forced: ${isForced}, Targets: ${targets.length}`);
 
@@ -4212,6 +4184,7 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
             moveTileBy(idx, 0, 0, false);
         });
 
+        pushHistory(isTotal ? 'all' : (targets.length > 0 ? targets : 'all'));
         recomputeWorldBoundsFromState();
         renderCanvas();
         if (typeof _layerThumbCache !== 'undefined' && _layerThumbCache.clear) {
@@ -4399,6 +4372,7 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
         state.currentTileIdx = state.tiles.length - 1;
     }
     
+    pushHistory((isForced && targets.length > 0) ? targets : 'all');
     recomputeWorldBoundsFromState();
     renderCanvas();
     if (typeof _layerThumbCache !== 'undefined' && _layerThumbCache.clear) {
@@ -4511,7 +4485,6 @@ export function pasteExtraDataIntoSelectedTiles(recalculateRelative = false) {
     if (!state.tileClipboard || state.tileClipboard.length === 0) return;
     if (state.tileSelection.size === 0) return;
 
-    pushHistory();
     const sortedTarget = Array.from(state.tileSelection).sort((a, b) => a - b);
     
     sortedTarget.forEach((targetIdx, i) => {
@@ -4564,9 +4537,11 @@ export function pasteExtraDataIntoSelectedTiles(recalculateRelative = false) {
                 target.extraX = clean(source.extraX);
                 target.extraY = clean(source.extraY);
             }
+            target._v = (target._v || 0) + 1;
         }
     });
 
+    pushHistory(sortedTarget.length > 0 ? sortedTarget : 'all');
     recomputeWorldBoundsFromState();
     renderCanvas();
     recenterOnSelectedTiles();
@@ -4617,7 +4592,6 @@ export function pasteIntoSelectedTiles() {
     const isExtraOnly = state.tileClipboardMetadata?.isExtraOnly || false;
 
     // Generalized Overwrite (Supports 1-to-many via modulo)
-    pushHistory();
     const sortedTarget = Array.from(state.tileSelection).sort((a, b) => a - b);
     
     sortedTarget.forEach((targetIdx, i) => {
@@ -4668,6 +4642,7 @@ export function pasteIntoSelectedTiles() {
         }
     });
 
+    pushHistory(sortedTarget.length > 0 ? sortedTarget : 'all');
     recomputeWorldBoundsFromState();
     renderCanvas();
     recenterOnSelectedTiles();
@@ -4772,7 +4747,6 @@ export function pasteTilesAtEnd(mode = 'full') {
 
     if (!state.tileClipboard || state.tileClipboard.length === 0) return;
 
-    pushHistory();
     const newTiles = state.tileClipboard.map(t => {
         const copy = {
             ...t,
@@ -4823,6 +4797,7 @@ export function pasteTilesAtEnd(mode = 'full') {
         }
     }
 
+    pushHistory('all');
     updateTilesList();
     recomputeWorldBoundsFromState(); 
     renderCanvas();
@@ -4858,11 +4833,11 @@ export function renderPalette() {
         // Hover tooltips formatted professionally
         if (color) {
             div.style.backgroundColor = `rgb(${color.r},${color.g},${color.b})`;
-            div.setAttribute('data-tooltip', `${state.translations.tt_idx}: ${i}\n${state.translations.tt_rgb}: ${color.r},${color.g},${color.b}`);
+            div.setAttribute('data-tooltip', `${t('tt_idx')}: ${i}\n${t('tt_rgb')}: ${color.r},${color.g},${color.b}`);
         } else {
             div.style.backgroundColor = '';
             div.classList.add(i % 2 === 0 ? 'empty-p1' : 'empty-p2');
-            div.setAttribute('data-tooltip', `${state.translations.tt_idx}: ${i}\n${state.translations.tt_rgb}: ${state.translations.tt_empty}`);
+            div.setAttribute('data-tooltip', `${t('tt_idx')}: ${i}\n${t('tt_rgb')}: ${t('tt_empty')}`);
         }
 
         if (state.paletteSelection.has(i)) {
@@ -5010,12 +4985,12 @@ export function renderPaletteSimple(palette, container) {
         const c = palette[i];
         if (c) {
             div.style.backgroundColor = `rgb(${c.r},${c.g},${c.b})`;
-            div.title = `Index ${i}: ${c.r},${c.g},${c.b}`;
+            div.title = `${t('tt_idx')} ${i}: ${c.r},${c.g},${c.b}`;
         } else {
             // Checkerboard pattern for empty cells
             div.style.backgroundColor = '';
             div.classList.add(((i % 32) + Math.floor(i / 32)) % 2 === 0 ? 'empty-p1' : 'empty-p2');
-            div.title = `Index ${i}: Empty`;
+            div.title = `${t('tt_idx')} ${i}: ${t('tt_empty')}`;
         }
         container.appendChild(div);
     }
@@ -5114,7 +5089,7 @@ export async function showLayerPropertiesDialog(node) {
     const noneOption = maskSelect.querySelector('option[value="none"]');
     if (node.clipped) {
         noneOption.disabled = true;
-        noneOption.title = 'Unclip the layer first to remove mask';
+        noneOption.title = t('tt_unclip_layer_first');
     } else {
         noneOption.disabled = false;
         noneOption.title = '';
@@ -5124,7 +5099,7 @@ export async function showLayerPropertiesDialog(node) {
     const isGroup = node.type === 'group';
     const titleEl = document.getElementById('layerPropsTitle');
     if (titleEl) {
-        titleEl.textContent = isGroup ? 'GROUP PROPERTIES' : 'LAYER PROPERTIES';
+        titleEl.textContent = isGroup ? t('dlg_group_properties') : t('dlg_layer_properties');
     }
     const formContainer = dialog.querySelector('div[style*="flex-direction:column"]');
     if (formContainer) {
@@ -5718,12 +5693,16 @@ export function createNewProject(w, h, palette = null, compression = 3, solidSta
     state.activeLayerId = null;
     state.history = [];
     state.historyPtr = -1;
+    state.savedHistoryPtr = 0;
+    state.hasChanges = false;
     state.selection = null;
     state.floatingSelection = null;
     state.zoom = 1;
 
     updateCanvasSize();
     pushHistory('all', true);
+    state.savedHistoryPtr = state.historyPtr;
+    state.hasChanges = false;
     renderCanvas();
     updateTilesList();
     renderPalette(); // Main palette UI
@@ -5854,12 +5833,18 @@ if (elements.btnMoveMode) elements.btnMoveMode.onclick = () => toggleMoveMode();
 
 window.addEventListener('keydown', (e) => {
     if (!e.key) return;
+    if (typeof window.hk_isRecording === 'function' && window.hk_isRecording()) return;
+    if (document.querySelector('dialog[open]')) return;
     const k = e.key.toLowerCase();
     const isArrow = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k);
     if (!isArrow) return;
 
     // Only move if Move Mode is active, we have a selection, and NOT typing in an input
-    const isInputFocused = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+    const activeEl = document.activeElement;
+    const isInputFocused = activeEl && (
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName) ||
+        activeEl.isContentEditable
+    );
     if (state.moveMode && state.tileSelection.size > 0 && !isInputFocused) {
         let dx = 0, dy = 0;
         const step = e.ctrlKey ? Math.max(1, Math.round((state.cx || 60) / 12)) : 1;
@@ -5870,8 +5855,6 @@ window.addEventListener('keydown', (e) => {
         
         if (dx !== 0 || dy !== 0) {
             e.preventDefault();
-            
-            // Record history for EVERY press/repeat as explicitly requested
             moveSelectedTilesPixels(dx, dy); 
         }
     }
@@ -5888,14 +5871,14 @@ export async function deleteTile(bypassConfirm = false) {
     if (state.tiles.length <= 1) return;
 
     if (!bypassConfirm) {
-        const confirmed = await showConfirm("msg_confirm_delete_tile");
+        const confirmed = await showConfirm(t('dlg_confirm_title'), t('msg_confirm_delete_tile'));
         if (!confirmed) return;
     }
 
-    pushHistory();
     state.tiles.splice(state.currentTileIdx, 1);
     state.currentTileIdx = Math.max(0, state.currentTileIdx - 1);
 
+    pushHistory('all');
     updateTilesList();
     renderCanvas();
     updateTilesList();
@@ -5905,11 +5888,14 @@ export function duplicateTile() {
     const tile = getActiveTile();
     if (!tile) return;
 
-    pushHistory();
     const newTile = {
         ...tile,
         id: generateId(),
-        data: new Uint8Array(tile.data),
+        data: tile.data ? new Uint8Array(tile.data) : null,
+        zData: tile.zData ? new Uint8Array(tile.zData) : null,
+        extraImageData: tile.extraImageData ? new Uint8Array(tile.extraImageData) : null,
+        extraZData: tile.extraZData ? new Uint8Array(tile.extraZData) : null,
+        damagedData: tile.damagedData ? new Uint8Array(tile.damagedData) : null,
         _v: (tile._v || 0) + 1
     };
     if (tile.tileHeader) newTile.tileHeader = { ...tile.tileHeader };
@@ -5917,6 +5903,7 @@ export function duplicateTile() {
     state.tiles.splice(state.currentTileIdx + 1, 0, newTile);
     state.currentTileIdx++;
 
+    pushHistory('all');
     updateTilesList();
     renderCanvas();
 }
@@ -6134,10 +6121,7 @@ export function pasteClipboard(newTileRequested = true) {
         y: py,
         w: w,
         h: h,
-        data: new Uint8Array(data), // Clone to avoid mutation of clipboard
-        "tt_game_grid": "Show Game-specific Alignment Grid",
-        "sidebar_tiles": "CELLS",
-        "sidebar_palette": "PALETTE",
+        data: new Uint8Array(data),
         originalData: new Uint8Array(data),
         originalW: w,
         originalH: h,
@@ -6313,8 +6297,6 @@ export function startMovingSelectionPixels() {
     const tile = getActiveTile();
     if (!tile || !tile.visible) return;
 
-    pushHistory();
-
     const s = state.selection;
     const w = s.w;
     const h = s.h;
@@ -6443,8 +6425,9 @@ export function commitSelection() {
 
     state.floatingSelection = null;
     state.isMovingSelection = false;
+    tile._v = (tile._v || 0) + 1;
 
-    pushHistory();
+    pushHistory([state.currentTileIdx]);
     renderCanvas();
     updateTilesList();
 }
@@ -6998,7 +6981,7 @@ export function createExtraDataForSelected() {
     if (indices.size === 0) return;
 
     let changed = false;
-    pushHistory();
+    const modifiedIndices = [];
 
     indices.forEach(idx => {
         const tile = state.tiles[idx];
@@ -7015,7 +6998,13 @@ export function createExtraDataForSelected() {
             // Initialize empty buffers safely
             tile.extraImageData = new Uint8Array(cx * cy).fill(0);
             tile.extraZData = new Uint8Array(cx * cy).fill(0);
+            tile._extraImg_cx = cx;
+            tile._extraImg_cy = cy;
+            tile._extraZ_cx = cx;
+            tile._extraZ_cy = cy;
+            tile._v = (tile._v || 0) + 1;
             changed = true;
+            modifiedIndices.push(idx);
             
             if (!state.bondSelection) {
                 state.subSelection.add(`${idx}_extra`);
@@ -7025,6 +7014,7 @@ export function createExtraDataForSelected() {
 
     if (changed) {
         recomputeWorldBoundsFromState();
+        pushHistory(modifiedIndices);
         updateTilesList();
         renderCanvas();
         updateExtraBtnState();
@@ -7167,12 +7157,12 @@ export function moveTileBy(idx, dx, dy, moveExtra) {
 export function moveSelectedTilesPixels(dx, dy) {
     if (state.tileSelection.size === 0) return;
     
-    // We only need one history entry for the entire group move
-    pushHistory();
+    const affected = new Set();
     if (state.bondSelection) {
         const selected = Array.from(state.tileSelection);
         for (const idx of selected) {
             moveTileBy(idx, dx, dy, true);
+            affected.add(idx);
         }
     } else {
         // Move parts individually based on subSelection
@@ -7181,12 +7171,15 @@ export function moveSelectedTilesPixels(dx, dy) {
             const idx = parseInt(idxStr);
             if (subType === 'base') {
                 moveTileBy(idx, dx, dy, false);
+                affected.add(idx);
             } else if (subType === 'extra') {
                 moveExtraBy(idx, dx, dy);
+                affected.add(idx);
             }
         }
     }
     recomputeWorldBoundsFromState();
+    pushHistory(affected.size > 0 ? Array.from(affected) : 'all');
     updateTileProperties();
     renderCanvas();
 }
@@ -7196,7 +7189,7 @@ export function moveSelectedTilesPixels(dx, dy) {
  */
 export function moveSelectedExtraPixels(dx, dy) {
     if (state.tileSelection.size === 0) return;
-    pushHistory();
+    const affected = new Set();
     
     if (state.bondSelection) {
         // Mode BOND: Move extra section of all tiles in the main selection
@@ -7204,6 +7197,7 @@ export function moveSelectedExtraPixels(dx, dy) {
             const tile = state.tiles[idx];
             if (tile && tile.tileHeader && tile.tileHeader.has_extra_data) {
                 moveExtraBy(idx, dx, dy);
+                affected.add(idx);
             }
         }
     } else {
@@ -7213,12 +7207,16 @@ export function moveSelectedExtraPixels(dx, dy) {
             const idx = parseInt(idxStr);
             if (subType === 'extra') {
                 moveExtraBy(idx, dx, dy);
+                affected.add(idx);
             }
         }
     }
-    recomputeWorldBoundsFromState();
-    updateTileProperties();
-    renderCanvas();
+    if (affected.size > 0) {
+        recomputeWorldBoundsFromState();
+        pushHistory(Array.from(affected));
+        updateTileProperties();
+        renderCanvas();
+    }
 }
 
 /**
@@ -7427,7 +7425,7 @@ export function updateTileProperties() {
             </div>
         </div>` : '';
 
-    let landOptions = mixed.land ? `<option value="" selected disabled>--- Mixed Values ---</option>` : '';
+    let landOptions = mixed.land ? `<option value="" selected disabled>--- ${t('lbl_mixed_values')} ---</option>` : '';
     landOptions += Object.entries(LAND_TYPE_NAMES).map(([val, name]) => 
         `<option value="${val}" ${(!mixed.land && header.land_type == val) ? 'selected' : ''}>${val}: ${t(name)}</option>`
     ).join('');
@@ -7508,9 +7506,9 @@ export function updateTileProperties() {
         if (state.tileSelection.size > 1) {
             moveSelectedTilesPixels(dxWorld, dyWorld);
         } else {
-            pushHistory();
             moveTileBy(idx, dxWorld, dyWorld, state.bondSelection);
             recomputeWorldBoundsFromState();
+            pushHistory([idx]);
             renderCanvas();
         }
         if (inpX)   inpX.value   = header.x;
@@ -7550,7 +7548,7 @@ export function updateTileProperties() {
 
     // ---- Height and Types ----
     const applyHeight = (val, isDelta = false) => {
-        pushHistory();
+        const affected = state.tileSelection.size > 1 ? Array.from(state.tileSelection) : [idx];
         if (state.tileSelection.size > 1) {
             for (const sIdx of state.tileSelection) {
                 const t = state.tiles[sIdx];
@@ -7566,6 +7564,7 @@ export function updateTileProperties() {
             moveTileBy(idx, 0, 0, false);
         }
         recomputeWorldBoundsFromState();
+        pushHistory(affected);
         if (inpH) inpH.value = header.height;
         renderCanvas();
         updateTileDataTable();
@@ -7579,7 +7578,7 @@ export function updateTileProperties() {
 
     if (selLand) selLand.onchange = (e) => {
         const val = parseInt(e.target.value);
-        pushHistory();
+        const affected = state.tileSelection.size > 1 ? Array.from(state.tileSelection) : [idx];
         if (state.tileSelection.size > 1) {
             for (const sIdx of state.tileSelection) {
                 const t = state.tiles[sIdx];
@@ -7588,6 +7587,7 @@ export function updateTileProperties() {
         } else {
             header.land_type = val;
         }
+        pushHistory(affected);
         updateTileDataTable();
     };
     const propRampImg = document.getElementById('propRampImg');
@@ -7624,7 +7624,7 @@ export function updateTileProperties() {
     if (selRamp) selRamp.onchange = (e) => {
         const val = parseInt(e.target.value);
         if (isNaN(val)) return;
-        pushHistory();
+        const affected = state.tileSelection.size > 1 ? Array.from(state.tileSelection) : [idx];
         if (state.tileSelection.size > 1) {
             for (const sIdx of state.tileSelection) {
                 const t = state.tiles[sIdx];
@@ -7633,6 +7633,7 @@ export function updateTileProperties() {
         } else {
             header.ramp_type = val;
         }
+        pushHistory(affected);
         updateRampImage(val);
         updateTileDataTable();
     };
@@ -7640,7 +7641,7 @@ export function updateTileProperties() {
     const propDam = document.getElementById('propDamaged');
     if (propDam) propDam.onchange = (e) => {
         const val = e.target.checked;
-        pushHistory();
+        const affected = state.tileSelection.size > 1 ? Array.from(state.tileSelection) : [idx];
         if (state.tileSelection.size > 1) {
             for (const sIdx of state.tileSelection) {
                 const t = state.tiles[sIdx];
@@ -7653,6 +7654,7 @@ export function updateTileProperties() {
             header.is_randomized = val;
             header.has_damaged_data = val;
         }
+        pushHistory(affected);
         updateTileDataTable();
     };
 
@@ -7675,7 +7677,7 @@ export function updateTileProperties() {
         const rVal = isLeft ? clamp(rL.value) : clamp(rR.value);
         const gVal = isLeft ? clamp(gL.value) : clamp(gR.value);
         const bVal = isLeft ? clamp(bL.value) : clamp(bR.value);
-        pushHistory();
+        const affected = state.tileSelection.size > 1 ? Array.from(state.tileSelection) : [idx];
         if (state.tileSelection.size > 1) {
             for (const sIdx of state.tileSelection) {
                 const h = state.tiles[sIdx]?.tileHeader;
@@ -7693,6 +7695,7 @@ export function updateTileProperties() {
                 header.radar_red_right = rVal; header.radar_green_right = gVal; header.radar_blue_right = bVal;
             }
         }
+        pushHistory(affected);
         // UI Sync
         if (isLeft) {
             if (rL) rL.value = rVal; if (gL) gL.value = gVal; if (bL) bL.value = bVal;
@@ -7707,7 +7710,7 @@ export function updateTileProperties() {
 
     const updateFromPicker = (isLeft, hex) => {
         const c = hexToRgb(hex);
-        pushHistory();
+        const affected = state.tileSelection.size > 1 ? Array.from(state.tileSelection) : [idx];
         if (state.tileSelection.size > 1) {
             for (const sIdx of state.tileSelection) {
                 const h = state.tiles[sIdx]?.tileHeader;
@@ -7725,6 +7728,7 @@ export function updateTileProperties() {
                 header.radar_red_right = c.r; header.radar_green_right = c.g; header.radar_blue_right = c.b;
             }
         }
+        pushHistory(affected);
         // UI Sync
         if (isLeft) {
             if (rL) rL.value = c.r; if (gL) gL.value = c.g; if (bL) bL.value = c.b;
@@ -7753,9 +7757,9 @@ export function updateTileProperties() {
                 if (state.tileSelection.size > 1) {
                     moveSelectedExtraPixels(dxWorld, dyWorld);
                 } else {
-                    pushHistory();
                     moveExtraBy(idx, dxWorld, dyWorld);
                     recomputeWorldBoundsFromState();
+                    pushHistory([idx]);
                     renderCanvas();
                     updateTileProperties();
                 }
@@ -7764,9 +7768,9 @@ export function updateTileProperties() {
                 if (state.subSelection.size > 1) {
                     moveSelectedExtraPixels(dxWorld, dyWorld);
                 } else {
-                    pushHistory();
                     moveExtraBy(idx, dxWorld, dyWorld);
                     recomputeWorldBoundsFromState();
+                    pushHistory([idx]);
                     renderCanvas();
                     updateTileProperties();
                 }
@@ -7825,7 +7829,12 @@ export function importSurfaceData(file, type, tileIdx) {
             // Strict check for Base Data
             if (type === 'base') {
                 if (imgW !== state.cx || imgH !== state.cy) {
-                    showPasteNotification(`Failed: Base Image MUST be ${state.cx}x${state.cy}. (Pasted: ${imgW}x${imgH})`, 'error');
+                    showPasteNotification(
+                        t('msg_err_base_img_size')
+                            .replace('{cx}', state.cx).replace('{cy}', state.cy)
+                            .replace('{w}', imgW).replace('{h}', imgH),
+                        'error'
+                    );
                     return;
                 }
             } else {
@@ -7847,9 +7856,15 @@ export function importSurfaceData(file, type, tileIdx) {
                 if (a < 128) out[i] = TRANSPARENT_COLOR;
                 else out[i] = findNearestPaletteIndex(r, g, b, state.palette);
             }
-            pushHistory();
-            if (type === 'base') tile.data = out;
-            else tile.extraImageData = out;
+            if (type === 'base') {
+                tile.data = out;
+            } else {
+                tile.extraImageData = out;
+                tile._extraImg_cx = imgW;
+                tile._extraImg_cy = imgH;
+            }
+            tile._v = (tile._v || 0) + 1;
+            pushHistory([tileIdx]);
             
             updateTileProperties();
             renderCanvas();
@@ -7875,11 +7890,16 @@ export function importZData(file, type, tileIdx) {
             // Strict check for Base Z
             if (type === 'base') {
                 if (imgW !== state.cx || imgH !== state.cy) {
-                    showPasteNotification(`Failed: Base Z-Data must be ${state.cx}x${state.cy}. Found ${imgW}x${imgH}.`, 'error');
+                    showPasteNotification(
+                        t('msg_err_base_z_size')
+                            .replace('{cx}', state.cx).replace('{cy}', state.cy)
+                            .replace('{w}', imgW).replace('{h}', imgH),
+                        'error'
+                    );
                     return;
                 }
             } else {
-                // If extra data, we AUTO-RESIZE the attachment to fit the new Z-data
+                // If extra data, auto-resize attachment to fit new Z-data
                 if (!tile.tileHeader) tile.tileHeader = { has_extra_data: 1, x_extra: 0, y_extra: 0 };
                 tile.tileHeader.cx_extra = imgW;
                 tile.tileHeader.cy_extra = imgH;
@@ -7906,25 +7926,23 @@ export function importZData(file, type, tileIdx) {
                     zOut[i] = 0;
                 } else {
                     // Convert back from 0-255 mapped value to 0-31 index
-                    // Since XCC uses (index * 255 / 31) for generating grayscale preview colors
                     zOut[i] = Math.round((r * 31) / 255);
                 }
             }
             
-            pushHistory();
             if (type === 'base') {
-                if (imgW !== state.cx || imgH !== state.cy) {
-                    showPasteNotification(`Failed: Base Z-Data MUST be ${state.cx}x${state.cy}. (Pasted: ${imgW}x${imgH})`, 'error');
-                    return;
-                }
                 tile.zData = zOut;
                 tile.tileHeader.has_z_data = true;
                 tile.tileHeader.flags |= 0x02; // Set Z bit
             } else {
                 tile.extraZData = zOut;
+                tile._extraZ_cx = imgW;
+                tile._extraZ_cy = imgH;
                 tile.tileHeader.has_z_data = true;
                 tile.tileHeader.flags |= 0x02;
             }
+            tile._v = (tile._v || 0) + 1;
+            pushHistory([tileIdx]);
             
             updateTileProperties();
             renderCanvas();
@@ -8029,7 +8047,7 @@ export function updateTileDataTable() {
     if (!isVisible) return; 
 
     if (displayItems.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="8" style="padding: 30px; text-align: center; color: #718096; font-style: italic; font-size: 12px; background: #16171d;">No cell data found in this project</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="8" style="padding: 30px; text-align: center; color: #718096; font-style: italic; font-size: 12px; background: #16171d;">${t('msg_no_cell_data')}</td></tr>`;
         return;
     }
 

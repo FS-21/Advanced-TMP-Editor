@@ -4,17 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const APP_VERSION = 'v2.1.4';</script>
+    <script>const APP_VERSION = 'v2.1.5';</script>
     <script>
-        window.CnCReloadedMode = true;
+        window.CnCReloadedMode = (localStorage.getItem('ate_pref_show_cncreloaded') !== '0');
         document.addEventListener("DOMContentLoaded", () => {
-            // Detect language early for Splash Screen
-            const savedLang = localStorage.getItem('tmp_editor_lang') || navigator.language.split('-')[0] || 'en';
-            const currentLang = ['en', 'es', 'ru', 'de', 'fr', 'pt', 'zh-hans', 'zh-hant'].includes(savedLang) ? savedLang : 'en';
-
             if (!window.CnCReloadedMode) {
                 const mnu = document.getElementById('palMenuCnCReloadedContainer');
-                if (mnu) mnu.remove();
+                if (mnu) mnu.style.display = 'none';
             }
         });
     </script>
@@ -869,7 +865,7 @@
                                     class="arrow">▶</span>
                             </div>
                             <div class="menu-dropdown submenu">
-                                <div class="menu-dropdown-title">COPY</div>
+                                <div class="menu-dropdown-title" data-i18n="lbl_copy_caps">COPY</div>
                                 <div class="pal-menu-section-label header-data" data-i18n="lbl_section_data">DATA</div>
                                 <div id="menuCopyFull" class="menu-action" data-i18n-tooltip="tt_opt_copy_cell_extra">
                                     <span data-i18n="opt_copy_cell_extra">Full Cell + Extra Data</span><span
@@ -949,7 +945,7 @@
                                     class="arrow">▶</span>
                             </div>
                             <div class="menu-dropdown submenu">
-                                <div class="menu-dropdown-title">PASTE</div>
+                                <div class="menu-dropdown-title" data-i18n="lbl_paste_caps">PASTE</div>
                                 <div class="pal-menu-section-label header-data" data-i18n="lbl_section_data">DATA</div>
                                 <div id="menuPasteFull" class="menu-action" data-i18n-tooltip="tt_menu_paste">
                                     <span data-i18n="opt_paste_full">Full Cell + Extra Data</span><span
@@ -1150,8 +1146,8 @@
                             <span class="menu-icon icon-invert"></span><span data-i18n="menu_invert_sel">Invert
                                 Selection</span><span class="shortcut">Ctrl+I</span>
                         </div>
-                        <div id="menuPreferencesDivider" class="menu-divider" style="display: none;"></div>
-                        <div id="menuPreferences" class="menu-action" data-i18n-tooltip="tt_menu_preferences" style="display: none;">
+                        <div id="menuPreferencesDivider" class="menu-divider"></div>
+                        <div id="menuPreferences" class="menu-action" data-i18n-tooltip="tt_menu_preferences">
                             <span class="menu-icon icon-preferences"></span><span data-i18n="menu_preferences">Preferences...</span>
                         </div>
                     </div>
@@ -1206,7 +1202,7 @@
                                     Sun</span><span class="arrow">▶</span>
                             </div>
                             <div class="menu-dropdown submenu" id="palTsSubmenu">
-                                <div class="pal-menu-section-label">Loading...</div>
+                                <div class="pal-menu-section-label" data-i18n="lbl_loading">Loading...</div>
                             </div>
                         </div>
 
@@ -1217,7 +1213,7 @@
                                     2</span><span class="arrow">▶</span>
                             </div>
                             <div class="menu-dropdown submenu" id="palRa2Submenu">
-                                <div class="pal-menu-section-label">Loading...</div>
+                                <div class="pal-menu-section-label" data-i18n="lbl_loading">Loading...</div>
                             </div>
                         </div>
 
@@ -1228,7 +1224,7 @@
                                     Revenge</span><span class="arrow">▶</span>
                             </div>
                             <div class="menu-dropdown submenu" id="palYrSubmenu">
-                                <div class="pal-menu-section-label">Loading...</div>
+                                <div class="pal-menu-section-label" data-i18n="lbl_loading">Loading...</div>
                             </div>
                         </div>
 
@@ -1240,7 +1236,7 @@
                                     Reloaded</span><span class="arrow">▶</span>
                             </div>
                             <div class="menu-dropdown submenu" id="palCnCReloadedSubmenu">
-                                <div class="pal-menu-section-label">Loading...</div>
+                                <div class="pal-menu-section-label" data-i18n="lbl_loading">Loading...</div>
                             </div>
                         </div>
                     </div>
@@ -1259,7 +1255,7 @@
                         </div>
                         <div id="menuZoom100" class="menu-action" data-i18n-tooltip="tt_menu_zoom_100">
                             <span class="menu-icon icon-zoom-100"></span><span data-i18n="menu_zoom_100">Restore Zoom
-                                (100%)</span><span class="shortcut">Ctrl+1</span>
+                                (100%)</span><span class="shortcut">Ctrl+0</span>
                         </div>
                         <div class="menu-divider"></div>
 
@@ -1487,7 +1483,7 @@
                                     <line x1="12" y1="9" x2="12" y2="13"></line>
                                     <line x1="12" y1="17" x2="12.01" y2="17"></line>
                                 </svg>
-                                <span id="limitNotificationMsg" style="font-weight: bold;">[WARNING] Grid size limit
+                                <span id="limitNotificationMsg" style="font-weight: bold;" data-i18n="msg_grid_limit_warning">[WARNING] Grid size limit
                                     reached.</span>
                             </div>
                             <button class="close-btn"
@@ -1561,7 +1557,8 @@
                                         <span data-i18n="lbl_only_selected">Only Selected</span>
                                     </label>
                                     <span id="tileDataTableCount"
-                                        style="color: var(--accent); font-family: monospace; font-weight: bold;">0
+                                        style="color: var(--accent); font-family: monospace; font-weight: bold;"
+                                        data-i18n="lbl_zero_total">0
                                         Total</span>
                                 </div>
                             </div>
@@ -2065,9 +2062,9 @@
 
         <div class="dialog-footer" style="justify-content: space-between; align-items: center; gap: 10px; margin-top: 0; flex-wrap: wrap;">
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button id="btnSaveAllZip" class="btn-save-all-secondary" title="Export all modified files to a single ZIP archive"
+                <button id="btnSaveAllZip" class="btn-save-all-secondary" data-i18n-title="tt_save_all_zip"
                     data-i18n="btn_save_all_zip">📦 ZIP</button>
-                <button id="btnSaveAllToFolder" class="btn-save-all-secondary" title="Save all modified files to a selected folder with a single permission prompt"
+                <button id="btnSaveAllToFolder" class="btn-save-all-secondary" data-i18n-title="tt_save_all_folder"
                     data-i18n="btn_save_all_folder">📁 Save to Folder...</button>
             </div>
             <div style="display: flex; gap: 10px; align-items: center;">
@@ -2091,7 +2088,8 @@
             <span id="batchLoadingCount" style="font-family: monospace; font-size: 12px; color: #00ffaa; font-weight: bold;">0 / 0</span>
         </div>
         <p id="batchLoadingCurrentFile"
-            style="font-size: 12px; color: #cbd5e0; margin-bottom: 14px; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            style="font-size: 12px; color: #cbd5e0; margin-bottom: 14px; font-family: monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+            data-i18n="lbl_preparing_files">
             Preparing files...
         </p>
         <div class="save-all-progress-bar" style="height: 8px; margin-bottom: 8px;">
@@ -2516,101 +2514,120 @@
         </div>
     </dialog>
 
-    <!-- Desktop Preferences Dialog (Tauri Native) -->
+    <!-- Preferences Dialog (Desktop & Web) -->
     <dialog id="preferencesDialog" class="dialog-modal"
-        style="width: 720px; min-width: 500px; max-width: 95vw; padding: 24px; text-align: left; background: #141722; border: 1px solid var(--accent); box-shadow: 0 16px 40px rgba(0,0,0,0.8); border-radius: 8px;">
+        style="width: 760px; min-width: 500px; max-width: 95vw; padding: 24px; text-align: left; background: #141722; border: 1px solid var(--accent); box-shadow: 0 16px 40px rgba(0,0,0,0.8); border-radius: 8px;">
         <h3 id="prefDialogTitle"
             style="color: var(--accent); margin-bottom: 6px; font-size: 16px; letter-spacing: 1px; font-family: monospace; display: flex; align-items: center; gap: 10px;"
             data-i18n="dlg_preferences_title">
             <span style="font-size:18px;">⚙️</span> PREFERENCES</h3>
-        <p style="font-size: 12px; color: #a0aec0; margin-bottom: 18px; line-height: 1.5; font-family: monospace;"
+        <p style="font-size: 12px; color: #a0aec0; margin-bottom: 14px; line-height: 1.5; font-family: monospace;"
             data-i18n="lbl_pref_desc">
             Configure desktop integration, file associations, and editor default settings.
         </p>
 
-        <!-- Section: File Associations -->
-        <div style="margin-bottom: 18px; background: #1a202c; padding: 16px 18px; border-radius: 6px; border: 1px solid #2d3748;">
-            <div style="font-family: monospace; font-size: 13px; color: #cbd5e0; font-weight: bold; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-                <span data-i18n="lbl_pref_associations">🔗 Windows File Associations</span>
-                <span id="assocStatusBadge" style="font-size: 11px; padding: 2px 10px; border-radius: 4px; background: #2d3748; color: #a0aec0;" data-i18n="lbl_pref_assoc_ready">Ready</span>
-            </div>
-            <p style="font-size: 11px; color: #a0aec0; margin-bottom: 14px; line-height: 1.4;" data-i18n="lbl_pref_assoc_desc">
-                Associate file extensions so double-clicking them in Windows Explorer opens Advanced TMP Editor directly.
-            </p>
-            <div style="margin-bottom: 14px;">
-                <div style="font-size: 11px; color: #a0aec0; margin-bottom: 10px; font-family: monospace;" data-i18n="lbl_pref_assoc_tmp_header">
-                    Terrain Tiles (Westwood TMP Format):
+        <!-- Preferences Tab Bar -->
+        <div class="pref-tabs" role="tablist">
+            <button type="button" id="prefTabBtnGeneral" class="pref-tab-btn active" data-pref-tab="general" data-i18n="pref_tab_general">General</button>
+            <button type="button" id="prefTabBtnShortcuts" class="pref-tab-btn" data-pref-tab="shortcuts" data-i18n="pref_tab_shortcuts">Keyboard Shortcuts</button>
+        </div>
+
+        <!-- Tab Panel: General -->
+        <div id="prefTabGeneral" class="pref-tab-panel active">
+            <!-- Section: File Associations (Desktop Only) -->
+            <div id="prefAssociationsCard" style="margin-bottom: 18px; background: #1a202c; padding: 16px 18px; border-radius: 6px; border: 1px solid #2d3748;">
+                <div style="font-family: monospace; font-size: 13px; color: #cbd5e0; font-weight: bold; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+                    <span data-i18n="lbl_pref_associations">🔗 Windows File Associations</span>
+                    <span id="assocStatusBadge" style="font-size: 11px; padding: 2px 10px; border-radius: 4px; background: #2d3748; color: #a0aec0;" data-i18n="lbl_pref_assoc_ready">Ready</span>
                 </div>
-                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px;">
-                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
-                        <input type="checkbox" id="cbAssocTem" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
-                        <span data-i18n-html="lbl_pref_assoc_tem"><strong>.tem</strong> (Temperate)</span>
-                    </label>
-                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
-                        <input type="checkbox" id="cbAssocSno" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
-                        <span data-i18n-html="lbl_pref_assoc_sno"><strong>.sno</strong> (Snow)</span>
-                    </label>
-                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
-                        <input type="checkbox" id="cbAssocUrb" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
-                        <span data-i18n-html="lbl_pref_assoc_urb"><strong>.urb</strong> (Urban)</span>
-                    </label>
-                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
-                        <input type="checkbox" id="cbAssocUbn" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
-                        <span data-i18n-html="lbl_pref_assoc_ubn"><strong>.ubn</strong> (New Urban)</span>
-                    </label>
-                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
-                        <input type="checkbox" id="cbAssocDes" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
-                        <span data-i18n-html="lbl_pref_assoc_des"><strong>.des</strong> (Desert)</span>
-                    </label>
-                    <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
-                        <input type="checkbox" id="cbAssocLun" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
-                        <span data-i18n-html="lbl_pref_assoc_lun"><strong>.lun</strong> (Lunar)</span>
-                    </label>
+                <p style="font-size: 11px; color: #a0aec0; margin-bottom: 14px; line-height: 1.4;" data-i18n="lbl_pref_assoc_desc">
+                    Associate file extensions so double-clicking them in Windows Explorer opens Advanced TMP Editor directly.
+                </p>
+                <div style="margin-bottom: 14px;">
+                    <div style="font-size: 11px; color: #a0aec0; margin-bottom: 10px; font-family: monospace;" data-i18n="lbl_pref_assoc_tmp_header">
+                        Terrain Tiles (Westwood TMP Format):
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px;">
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="cbAssocTem" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
+                            <span data-i18n-html="lbl_pref_assoc_tem"><strong>.tem</strong> (Temperate)</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="cbAssocSno" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
+                            <span data-i18n-html="lbl_pref_assoc_sno"><strong>.sno</strong> (Snow)</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="cbAssocUrb" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
+                            <span data-i18n-html="lbl_pref_assoc_urb"><strong>.urb</strong> (Urban)</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="cbAssocUbn" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
+                            <span data-i18n-html="lbl_pref_assoc_ubn"><strong>.ubn</strong> (New Urban)</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="cbAssocDes" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
+                            <span data-i18n-html="lbl_pref_assoc_des"><strong>.des</strong> (Desert)</span>
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; cursor: pointer; user-select: none;">
+                            <input type="checkbox" id="cbAssocLun" checked style="cursor: pointer; width: 15px; height: 15px; accent-color: var(--accent);">
+                            <span data-i18n-html="lbl_pref_assoc_lun"><strong>.lun</strong> (Lunar)</span>
+                        </label>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <button id="btnApplyAssociations" class="btn btn-download" style="padding: 8px 18px; font-size: 12px;" data-i18n="btn_apply_associations">
+                        🔗 ASSOCIATE EXTENSIONS
+                    </button>
+                    <button id="btnRemoveAssociations" class="btn btn-cancel" style="padding: 8px 18px; font-size: 12px;" data-i18n="btn_remove_associations">
+                        UNREGISTER
+                    </button>
                 </div>
             </div>
-            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                <button id="btnApplyAssociations" class="btn btn-download" style="padding: 8px 18px; font-size: 12px;" data-i18n="btn_apply_associations">
-                    🔗 ASSOCIATE EXTENSIONS
-                </button>
-                <button id="btnRemoveAssociations" class="btn btn-cancel" style="padding: 8px 18px; font-size: 12px;" data-i18n="btn_remove_associations">
-                    UNREGISTER
-                </button>
+
+            <!-- Section: General Preferences -->
+            <div style="margin-bottom: 22px; background: #1a202c; padding: 16px 18px; border-radius: 6px; border: 1px solid #2d3748;">
+                <div style="font-family: monospace; font-size: 13px; color: #cbd5e0; font-weight: bold; margin-bottom: 14px;" data-i18n="lbl_pref_general">
+                    🎨 General Editor Defaults
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                    <div>
+                        <label for="selPrefLanguage" style="min-height: 26px; display: flex; align-items: flex-end; font-size: 11px; color: #a0aec0; margin-bottom: 6px;" data-i18n="lbl_pref_language">Language:</label>
+                        <select id="selPrefLanguage" class="input-dark" style="width: 100%; height: 32px; font-size: 12px; background: #0f141c; border: 1px solid #4a5568; border-radius: 4px; color: #fff; padding: 0 8px;">
+                        </select>
+                    </div>
+                    <div>
+                        <label for="selPrefStartupPalette" style="min-height: 26px; display: flex; align-items: flex-end; font-size: 11px; color: #a0aec0; margin-bottom: 6px;" data-i18n="lbl_pref_startup_palette">Startup Palette:</label>
+                        <select id="selPrefStartupPalette" class="input-dark" style="width: 100%; height: 32px; font-size: 12px; background: #0f141c; border: 1px solid #4a5568; border-radius: 4px; color: #fff; padding: 0 8px;">
+                            <option value="remember" data-i18n="lbl_pref_remember_palette">Remember last palette</option>
+                            <option value="none" data-i18n="lbl_pref_palette_none">None (Blank palette)</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="border-top: 1px solid #2d3748; margin-top: 16px; padding-top: 14px; display: flex; flex-direction: column; gap: 10px;">
+                    <label style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e2e8f0; cursor: pointer; user-select: none;">
+                        <input type="checkbox" id="cbPrefShowGrid" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--accent);">
+                        <span data-i18n="lbl_pref_show_grid">Show pixel grid automatically on opening files</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e2e8f0; cursor: pointer; user-select: none;">
+                        <input type="checkbox" id="cbPrefShowGameGrid" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--accent);">
+                        <span data-i18n="lbl_pref_show_game_grid">Show game grid automatically on opening files</span>
+                    </label>
+                    <label style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e2e8f0; cursor: pointer; user-select: none;">
+                        <input type="checkbox" id="cbPrefShowCnCReloaded" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--accent);" checked>
+                        <span data-i18n="lbl_pref_show_cncreloaded">Show C&amp;C Reloaded palette group</span>
+                    </label>
+                </div>
             </div>
         </div>
 
-        <!-- Section: General Preferences -->
-        <div style="margin-bottom: 22px; background: #1a202c; padding: 16px 18px; border-radius: 6px; border: 1px solid #2d3748;">
-            <div style="font-family: monospace; font-size: 13px; color: #cbd5e0; font-weight: bold; margin-bottom: 14px;" data-i18n="lbl_pref_general">
-                🎨 General Editor Defaults
+        <!-- Tab Panel: Keyboard Shortcuts -->
+        <div id="prefTabShortcuts" class="pref-tab-panel">
+            <div class="hk-toolbar">
+                <input type="text" id="hkSearchInput" class="hk-search-input" data-i18n-placeholder="hk_search_placeholder" placeholder="Search actions or shortcuts..." autocomplete="off">
+                <button type="button" id="btnHkResetAll" class="btn btn-cancel" style="padding: 6px 14px; font-size: 12px; white-space: nowrap;" data-i18n="hk_reset_all">Reset All Defaults</button>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
-                <div>
-                    <label for="selPrefLanguage" style="min-height: 26px; display: flex; align-items: flex-end; font-size: 11px; color: #a0aec0; margin-bottom: 6px;" data-i18n="lbl_pref_language">Language:</label>
-                    <select id="selPrefLanguage" class="input-dark" style="width: 100%; height: 32px; font-size: 12px; background: #0f141c; border: 1px solid #4a5568; border-radius: 4px; color: #fff; padding: 0 8px;">
-                    </select>
-                </div>
-                <div>
-                    <label for="selPrefStartupPalette" style="min-height: 26px; display: flex; align-items: flex-end; font-size: 11px; color: #a0aec0; margin-bottom: 6px;" data-i18n="lbl_pref_startup_palette">Startup Palette:</label>
-                    <select id="selPrefStartupPalette" class="input-dark" style="width: 100%; height: 32px; font-size: 12px; background: #0f141c; border: 1px solid #4a5568; border-radius: 4px; color: #fff; padding: 0 8px;">
-                        <option value="remember" data-i18n="lbl_pref_remember_palette">Remember last palette</option>
-                        <option value="none" data-i18n="lbl_pref_palette_none">None (Blank palette)</option>
-                    </select>
-                </div>
-            </div>
-            <div style="border-top: 1px solid #2d3748; margin-top: 16px; padding-top: 14px; display: flex; flex-direction: column; gap: 10px;">
-                <label style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e2e8f0; cursor: pointer; user-select: none;">
-                    <input type="checkbox" id="cbPrefShowGrid" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--accent);">
-                    <span data-i18n="lbl_pref_show_grid">Show pixel grid automatically on opening files</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e2e8f0; cursor: pointer; user-select: none;">
-                    <input type="checkbox" id="cbPrefShowGameGrid" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--accent);">
-                    <span data-i18n="lbl_pref_show_game_grid">Show game grid automatically on opening files</span>
-                </label>
-                <label style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #e2e8f0; cursor: pointer; user-select: none;">
-                    <input type="checkbox" id="cbPrefShowCnCReloaded" style="cursor: pointer; width: 16px; height: 16px; accent-color: var(--accent);" checked>
-                    <span data-i18n="lbl_pref_show_cncreloaded">Show C&amp;C Reloaded palette group</span>
-                </label>
-            </div>
+            <div id="hkStatusBanner" class="hk-status-banner info" data-i18n="hk_click_to_record_hint">Click any shortcut to rebind it. Press Esc to cancel or Backspace to unbind.</div>
+            <div id="hkListContainer" class="hk-list-container"></div>
         </div>
 
         <div class="dialog-footer" style="justify-content: flex-end; gap: 12px; margin-top: 0; display: flex;">
@@ -2634,7 +2651,7 @@
                     <h3 style="color: var(--accent); margin: 0; font-size: 16px; letter-spacing: 1px; font-family: monospace;" data-i18n="dlg_about_title">
                         ABOUT ADVANCED TMP EDITOR
                     </h3>
-                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.1.4</span>
+                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.1.5</span>
                 </div>
                 <div style="font-size: 12px; color: #a0aec0; margin-top: 4px; font-family: monospace;" data-i18n="lbl_about_subtitle">
                     Advanced TMP Tile Set Editor for Tiberian Sun &amp; Red Alert 2

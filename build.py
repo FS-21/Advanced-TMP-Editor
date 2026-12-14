@@ -40,6 +40,7 @@ JS_ORDER = [
     'native_bridge.js',
     'translations.js',
     'tmp_format.js',
+    'hotkeys.js',
     'history.js',
     'utils.js',
     'predefined_zdata.js',

@@ -2,6 +2,7 @@
  * TMP Format Parser/Encoder for TS/RA2
  * Based on XCC TMP Editor specifications.
  */
+import { t } from './translations.js';
 
 export class TmpTsFile {
     static MIN_ISO_WIDTH = 4;
@@ -119,16 +120,16 @@ export class TmpTsFile {
     // Parse TMP file from ArrayBuffer
     static parse(buffer) {
         if (!buffer) {
-            throw new Error("El archivo TMP está vacío o no es válido");
+            throw new Error(t('err_tmp_empty'));
         }
         if (ArrayBuffer.isView(buffer)) {
             buffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
         }
         if (!(buffer instanceof ArrayBuffer)) {
-            throw new Error("El formato del búfer no es compatible");
+            throw new Error(t('err_tmp_unsupported_buffer'));
         }
         if (buffer.byteLength < 16) {
-            throw new Error("El archivo TMP es demasiado pequeño o está dañado");
+            throw new Error(t('err_tmp_too_small'));
         }
         const dv = new DataView(buffer);
         const u8 = new Uint8Array(buffer);
@@ -143,19 +144,19 @@ export class TmpTsFile {
 
         // Header validation: 2:1 isometric diamond within 4x2..4096x2048 (width multiple of 4)
         if (!TmpTsFile.isValidIsometricSize(header.cx, header.cy)) {
-            throw new Error(`Invalid isometric tile dimensions: ${header.cx}x${header.cy}. Expected 2:1 size between 4x2 and 4096x2048 (width divisible by 4).`);
+            throw new Error(t('err_tmp_invalid_iso_dims').replace('{cx}', header.cx).replace('{cy}', header.cy));
         }
         if (header.cblocks_x <= 0 || header.cblocks_x > 512 || header.cblocks_y <= 0 || header.cblocks_y > 512) {
-            throw new Error(`Dimensiones de cuadrícula TMP no válidas: ${header.cblocks_x}x${header.cblocks_y}`);
+            throw new Error(t('err_tmp_invalid_grid_dims').replace('{x}', header.cblocks_x).replace('{y}', header.cblocks_y));
         }
         
         const numTiles = header.cblocks_x * header.cblocks_y;
         if (numTiles <= 0 || numTiles > 65536) {
-            throw new Error(`Número de teselas no válido: ${numTiles}`);
+            throw new Error(t('err_tmp_invalid_tile_count').replace('{count}', numTiles));
         }
         const tileIndexOffset = 16;
         if (tileIndexOffset + numTiles * 4 > dv.byteLength) {
-            throw new Error(`Archivo TMP truncado: la tabla de teselas excede el tamaño del archivo`);
+            throw new Error(t('err_tmp_truncated_table'));
         }
         
         // Read tile index (array of offsets)
@@ -356,13 +357,13 @@ export class TmpTsFile {
         // Validation
         if (!TmpTsFile.isValidIsometricSize(header.cx, header.cy)) {
             console.groupEnd();
-            throw new Error(`Invalid isometric tile dimensions: ${header.cx}x${header.cy}. Expected 2:1 size between 4x2 and 4096x2048 (width divisible by 4).`);
+            throw new Error(t('err_tmp_invalid_iso_dims').replace('{cx}', header.cx).replace('{cy}', header.cy));
         }
         
         if (numTiles <= 0) {
             console.error("[TMP Encoder] Invalid dimensions: 0x0");
             console.groupEnd();
-            throw new Error("Invalid grid dimensions (0x0).");
+            throw new Error(t('err_tmp_invalid_grid_zero'));
         }
         
         const indexSize = numTiles * 4;
