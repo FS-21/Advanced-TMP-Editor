@@ -5,11 +5,11 @@
  */
 
 import { isNativeApp, nativeOpenUrl } from './native_bridge.js';
+import { cfg_getUpdatePrefs, cfg_setUpdatePrefs } from './config_store.js';
 import { t } from './translations.js';
 
 const _ucApiLatestUrl = 'https://api.github.com/repos/FS-21/Advanced-TMP-Editor/releases/latest';
 const _ucReleasesPageUrl = 'https://github.com/FS-21/Advanced-TMP-Editor/releases';
-const _ucStorageKey = 'ate_update_prefs';
 const _ucStartupDelayMs = 1800;
 const _ucCheckIntervalMs = 4 * 60 * 60 * 1000;
 const _ucFetchTimeoutMs = 6000;
@@ -122,43 +122,11 @@ export function compareVersions(remoteTag, localVersion) {
 export const uc_compareVersions = compareVersions;
 
 export function uc_getUpdatePrefs() {
-    const defaults = {
-        checkOnStartup: true,
-        skippedVersion: '',
-        lastCheckTs: 0
-    };
-    try {
-        if (typeof localStorage === 'undefined') return defaults;
-        const raw = localStorage.getItem(_ucStorageKey);
-        if (!raw) return defaults;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return defaults;
-        return {
-            checkOnStartup: parsed.checkOnStartup !== false,
-            skippedVersion: typeof parsed.skippedVersion === 'string' ? parsed.skippedVersion : '',
-            lastCheckTs: (typeof parsed.lastCheckTs === 'number' && Number.isFinite(parsed.lastCheckTs))
-                ? parsed.lastCheckTs
-                : 0
-        };
-    } catch (err) {
-        return defaults;
-    }
+    return cfg_getUpdatePrefs();
 }
 
 function _ucSaveUpdatePrefs(prefs) {
-    try {
-        if (typeof localStorage === 'undefined') return;
-        const normalized = {
-            checkOnStartup: prefs.checkOnStartup !== false,
-            skippedVersion: typeof prefs.skippedVersion === 'string' ? prefs.skippedVersion : '',
-            lastCheckTs: (typeof prefs.lastCheckTs === 'number' && Number.isFinite(prefs.lastCheckTs))
-                ? prefs.lastCheckTs
-                : 0
-        };
-        localStorage.setItem(_ucStorageKey, JSON.stringify(normalized));
-    } catch (err) {
-        console.warn('[UpdateChecker] Failed to persist preferences:', err);
-    }
+    cfg_setUpdatePrefs(prefs);
 }
 
 export function uc_setCheckOnStartup(enabled) {

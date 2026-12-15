@@ -1,8 +1,150 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod config;
+
 use std::env;
-use tauri::{Manager, PhysicalPosition, PhysicalSize, Position, Size};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{
+    AppHandle, Manager, PhysicalPosition, PhysicalSize, Position, Size, State,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
+};
+
+use crate::config::{AppConfig, MonitorRect, WindowGeometry};
+
+struct AppState {
+    window_geometry: Mutex<Option<WindowGeometry>>,
+    fallback_normal_geometry: Mutex<Option<WindowGeometry>>,
+    window_ready: AtomicBool,
+    window_save_seq: AtomicU64,
+    window_debounce_active: Arc<AtomicBool>,
+}
+
+impl AppState {
+    fn new(saved_window: Option<WindowGeometry>) -> Self {
+        Self {
+            window_geometry: Mutex::new(saved_window),
+            fallback_normal_geometry: Mutex::new(None),
+            window_ready: AtomicBool::new(false),
+            window_save_seq: AtomicU64::new(0),
+            window_debounce_active: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+fn monitor_to_rect(mon: &tauri::Monitor) -> MonitorRect {
+    let wa = mon.work_area();
+    MonitorRect {
+        x: wa.position.x,
+        y: wa.position.y,
+        width: wa.size.width,
+        height: wa.size.height,
+        scale_factor: mon.scale_factor(),
+    }
+}
+
+fn snapshot_window_geometry(win: &WebviewWindow, state: &AppState) -> Option<WindowGeometry> {
+    let mut guard = state
+        .window_geometry
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if !win.is_minimized().unwrap_or(false) {
+        let is_max = win.is_maximized().unwrap_or(false);
+        if !is_max {
+            if let (Ok(pos), Ok(sz)) = (win.outer_position(), win.inner_size()) {
+                if sz.width > 0 && sz.height > 0 {
+                    *guard = Some(WindowGeometry {
+                        x: pos.x,
+                        y: pos.y,
+                        width: sz.width,
+                        height: sz.height,
+                        maximized: false,
+                    });
+                }
+            }
+        } else if let Some(ref mut g) = *guard {
+            g.maximized = true;
+        } else if let Some(mut fb) = state
+            .fallback_normal_geometry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+        {
+            fb.maximized = true;
+            *guard = Some(fb);
+        }
+    }
+    guard.clone()
+}
+
+fn schedule_window_geometry_save(app: &AppHandle, state: &AppState) {
+    let seq = state.window_save_seq.fetch_add(1, Ordering::SeqCst) + 1;
+    if state
+        .window_debounce_active
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_ok()
+    {
+        let app_handle = app.clone();
+        let debounce_flag = Arc::clone(&state.window_debounce_active);
+        std::thread::spawn(move || {
+            let mut last_seq = seq;
+            loop {
+                std::thread::sleep(Duration::from_millis(450));
+                let st = app_handle.state::<AppState>();
+                let cur_seq = st.window_save_seq.load(Ordering::SeqCst);
+                if cur_seq != last_seq {
+                    last_seq = cur_seq;
+                    continue;
+                }
+                let geom = st
+                    .window_geometry
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .clone();
+                if let Some(g) = geom {
+                    let _ = config::update_window_geometry(g);
+                }
+                debounce_flag.store(false, Ordering::SeqCst);
+                let recheck = st.window_save_seq.load(Ordering::SeqCst);
+                if recheck != last_seq
+                    && debounce_flag
+                        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                        .is_ok()
+                {
+                    last_seq = recheck;
+                    continue;
+                }
+                break;
+            }
+        });
+    }
+}
+
+#[tauri::command]
+fn load_app_config() -> Result<AppConfig, String> {
+    Ok(config::load_config())
+}
+
+#[tauri::command]
+fn save_app_config(state: State<'_, AppState>, config: AppConfig) -> Result<AppConfig, String> {
+    let fallback_window = if config.window.is_none() {
+        state
+            .window_geometry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    } else {
+        let mut guard = state
+            .window_geometry
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        *guard = config.window.clone();
+        None
+    };
+    config::save_config(config, fallback_window)
+}
 
 #[tauri::command]
 fn register_file_associations(extensions: Vec<String>) -> Result<String, String> {
@@ -249,7 +391,12 @@ fn get_cli_args() -> Vec<String> {
 }
 
 #[tauri::command]
-fn force_exit_app() {
+fn force_exit_app(app: AppHandle, state: State<'_, AppState>) {
+    if let Some(win) = app.get_webview_window("main") {
+        if let Some(geom) = snapshot_window_geometry(&win, &state) {
+            let _ = config::update_window_geometry(geom);
+        }
+    }
     std::process::exit(0);
 }
 
@@ -503,49 +650,205 @@ fn main() {
 
     tauri::Builder::default()
         .setup(|app| {
-            if let Some(win) = app.get_webview_window("main") {
-                let monitor = win
-                    .current_monitor()
-                    .ok()
-                    .flatten()
-                    .or_else(|| win.primary_monitor().ok().flatten());
+            let initial_cfg = config::load_or_create_config();
+            let saved_window = initial_cfg.window.clone();
+            app.manage(AppState::new(saved_window.clone()));
 
-                if let Some(monitor) = monitor {
-                    let work = monitor.work_area();
-                    let scale = monitor.scale_factor();
+            let cfg_json = serde_json::to_string(&initial_cfg).unwrap_or_else(|_| "{}".to_string());
+            let safe_json = cfg_json
+                .replace('<', "\\u003c")
+                .replace('\u{2028}', "\\u2028")
+                .replace('\u{2029}', "\\u2029");
+            let init_script = format!("window.__ATE_NATIVE_CONFIG__ = {};", safe_json);
 
-                    let desired_w = (1240.0 * scale).round().max(1.0) as u32;
-                    let desired_h = (760.0 * scale).round().max(1.0) as u32;
+            let win_cfg = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .or_else(|| app.config().app.windows.first())
+                .cloned()
+                .ok_or_else(|| {
+                    std::io::Error::new(std::io::ErrorKind::NotFound, "Missing main window config")
+                })?;
 
-                    let inner = win.inner_size().unwrap_or(PhysicalSize::new(desired_w, desired_h));
-                    let outer = win.outer_size().unwrap_or(inner);
-                    let frame_w = outer.width.saturating_sub(inner.width);
-                    let frame_h = outer.height.saturating_sub(inner.height);
+            let win = WebviewWindowBuilder::from_config(app.handle(), &win_cfg)?
+                .initialization_script(&init_script)
+                .build()?;
 
-                    let max_inner_w = work.size.width.saturating_sub(frame_w + 16).max(320);
-                    let max_inner_h = work.size.height.saturating_sub(frame_h + 16).max(240);
+            let monitors: Vec<MonitorRect> = win
+                .available_monitors()
+                .unwrap_or_default()
+                .iter()
+                .map(monitor_to_rect)
+                .collect();
+            let primary = win
+                .primary_monitor()
+                .ok()
+                .flatten()
+                .or_else(|| win.current_monitor().ok().flatten())
+                .map(|m| monitor_to_rect(&m));
 
-                    let clamped_w = desired_w.min(max_inner_w);
-                    let clamped_h = desired_h.min(max_inner_h);
+            let inner = win.inner_size().ok();
+            let outer = win.outer_size().ok();
+            let (frame_w, frame_h) = match (inner, outer) {
+                (Some(i), Some(o)) => (
+                    o.width.saturating_sub(i.width),
+                    o.height.saturating_sub(i.height),
+                ),
+                _ => (0, 0),
+            };
 
-                    let _ = win.set_size(Size::Physical(PhysicalSize::new(clamped_w, clamped_h)));
+            let mut should_maximize = false;
+            if let Some(geom) = config::compute_clamped_window_geometry(
+                saved_window.as_ref(),
+                &monitors,
+                primary,
+                frame_w,
+                frame_h,
+            ) {
+                let _ = win.set_size(Size::Physical(PhysicalSize::new(geom.width, geom.height)));
+                let _ = win.set_position(Position::Physical(PhysicalPosition::new(geom.x, geom.y)));
 
-                    let final_outer = win
-                        .outer_size()
-                        .unwrap_or(PhysicalSize::new(clamped_w + frame_w, clamped_h + frame_h));
-                    let offset_x = ((work.size.width as i32) - (final_outer.width as i32)) / 2;
-                    let offset_y = ((work.size.height as i32) - (final_outer.height as i32)) / 2;
-                    let pos_x = work.position.x + offset_x.max(0);
-                    let pos_y = work.position.y + offset_y.max(0);
-
-                    let _ = win.set_position(Position::Physical(PhysicalPosition::new(pos_x, pos_y)));
+                let state = app.state::<AppState>();
+                {
+                    let mut fb = state
+                        .fallback_normal_geometry
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    *fb = Some(WindowGeometry {
+                        maximized: false,
+                        ..geom.clone()
+                    });
                 }
-
-                let _ = win.show();
+                if saved_window.is_some() {
+                    let mut guard = state
+                        .window_geometry
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner());
+                    *guard = Some(geom.clone());
+                    should_maximize = geom.maximized;
+                }
             }
+
+            let win_handle = win.clone();
+            let app_handle = app.handle().clone();
+            win.on_window_event(move |event| match event {
+                WindowEvent::Moved(pos) => {
+                    let state = app_handle.state::<AppState>();
+                    if !state.window_ready.load(Ordering::SeqCst)
+                        || win_handle.is_minimized().unwrap_or(false)
+                    {
+                        return;
+                    }
+                    let is_max = win_handle.is_maximized().unwrap_or(false);
+                    {
+                        let mut guard = state
+                            .window_geometry
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner());
+                        if let Some(ref mut g) = *guard {
+                            if !is_max {
+                                g.x = pos.x;
+                                g.y = pos.y;
+                            }
+                            g.maximized = is_max;
+                        } else if !is_max {
+                            if let Ok(sz) = win_handle.inner_size() {
+                                if sz.width > 0 && sz.height > 0 {
+                                    *guard = Some(WindowGeometry {
+                                        x: pos.x,
+                                        y: pos.y,
+                                        width: sz.width,
+                                        height: sz.height,
+                                        maximized: false,
+                                    });
+                                }
+                            }
+                        } else if let Some(mut fb) = state
+                            .fallback_normal_geometry
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .clone()
+                        {
+                            fb.maximized = true;
+                            *guard = Some(fb);
+                        }
+                    }
+                    schedule_window_geometry_save(&app_handle, &state);
+                }
+                WindowEvent::Resized(size) => {
+                    let state = app_handle.state::<AppState>();
+                    if !state.window_ready.load(Ordering::SeqCst)
+                        || win_handle.is_minimized().unwrap_or(false)
+                        || size.width == 0
+                        || size.height == 0
+                    {
+                        return;
+                    }
+                    let is_max = win_handle.is_maximized().unwrap_or(false);
+                    {
+                        let mut guard = state
+                            .window_geometry
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner());
+                        if let Some(ref mut g) = *guard {
+                            if !is_max {
+                                g.width = size.width;
+                                g.height = size.height;
+                            }
+                            g.maximized = is_max;
+                        } else if !is_max {
+                            if let Ok(pos) = win_handle.outer_position() {
+                                *guard = Some(WindowGeometry {
+                                    x: pos.x,
+                                    y: pos.y,
+                                    width: size.width,
+                                    height: size.height,
+                                    maximized: false,
+                                });
+                            }
+                        } else if let Some(mut fb) = state
+                            .fallback_normal_geometry
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .clone()
+                        {
+                            fb.maximized = true;
+                            *guard = Some(fb);
+                        }
+                    }
+                    schedule_window_geometry_save(&app_handle, &state);
+                }
+                WindowEvent::CloseRequested { .. } => {
+                    let state = app_handle.state::<AppState>();
+                    if let Some(geom) = snapshot_window_geometry(&win_handle, &state) {
+                        let _ = config::update_window_geometry(geom);
+                    }
+                }
+                _ => {}
+            });
+
+            let _ = win.show();
+            if should_maximize {
+                let _ = win.maximize();
+            }
+
+            let ready_app = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(250));
+                ready_app
+                    .state::<AppState>()
+                    .window_ready
+                    .store(true, Ordering::SeqCst);
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            load_app_config,
+            save_app_config,
             register_file_associations,
             unregister_file_associations,
             check_file_associations,

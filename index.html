@@ -4,9 +4,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const APP_VERSION = 'v2.2.2';</script>
+    <script>const APP_VERSION = 'v2.2.3';</script>
     <script>
-        window.CnCReloadedMode = (localStorage.getItem('ate_pref_show_cncreloaded') !== '0');
+        window.CnCReloadedMode = (typeof window.__ATE_NATIVE_CONFIG__ !== 'undefined' && window.__ATE_NATIVE_CONFIG__)
+            ? (window.__ATE_NATIVE_CONFIG__.general?.showCnCReloaded !== false)
+            : (typeof localStorage !== 'undefined' ? (localStorage.getItem('ate_pref_show_cncreloaded') !== '0') : true);
         document.addEventListener("DOMContentLoaded", () => {
             if (!window.CnCReloadedMode) {
                 const mnu = document.getElementById('palMenuCnCReloadedContainer');
@@ -2824,7 +2826,7 @@
             <div id="prefUpdatesCard" class="uc-pref-card" hidden style="display: none;">
                 <div class="uc-pref-header">
                     <span data-i18n="lbl_pref_updates">🔄 Updates</span>
-                    <span id="prefUpdatesVersionBadge" class="uc-version-pill">v2.2.2</span>
+                    <span id="prefUpdatesVersionBadge" class="uc-version-pill">v2.2.3</span>
                 </div>
                 <p class="uc-pref-desc" data-i18n="lbl_pref_updates_desc">
                     Automatically check GitHub Releases for new desktop versions of Advanced TMP Editor.
@@ -2871,7 +2873,7 @@
                     <h3 style="color: var(--accent); margin: 0; font-size: 16px; letter-spacing: 1px; font-family: monospace;" data-i18n="dlg_about_title">
                         ABOUT ADVANCED TMP EDITOR
                     </h3>
-                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.2.2</span>
+                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.2.3</span>
                 </div>
                 <div style="font-size: 12px; color: #a0aec0; margin-top: 4px; font-family: monospace;" data-i18n="lbl_about_subtitle">
                     Advanced TMP Tile Set Editor for Tiberian Sun &amp; Red Alert 2
@@ -2951,7 +2953,7 @@
 
         <div class="uc-version-row">
             <div class="uc-version-compare">
-                <span id="ucCurrentVersionBadge" class="uc-ver-badge uc-ver-current">v2.2.2</span>
+                <span id="ucCurrentVersionBadge" class="uc-ver-badge uc-ver-current">v2.2.3</span>
                 <span class="uc-ver-arrow" aria-hidden="true">&rarr;</span>
                 <span id="ucRemoteVersionBadge" class="uc-ver-badge uc-ver-remote">v2.3.0</span>
             </div>

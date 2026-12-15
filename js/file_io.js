@@ -12,6 +12,10 @@ import { pushHistory, resetHistoryForFreshOpen, initTabInitialHistory } from './
 import { updateCurrentTabName } from './tabs.js';
 import { applyPaletteById, getActivePaletteId } from './palette_menu.js';
 import { isNativeApp, nativeWriteFile, nativeSaveFileDialog, nativeOpenFileDialog, nativeReadFile, nativeGetFileModifiedTime, nativeResolveDroppedFiles } from './native_bridge.js';
+import {
+    cfg_getShowGrid, cfg_getShowGameGrid,
+    cfg_getLastNativeDirectory, cfg_setLastNativeDirectory
+} from './config_store.js';
 import { getRecentFilePathByName } from './menu_handlers.js';
 
 /**
@@ -108,11 +112,11 @@ export function populateTabWithTmpData(tab, tmp, filename = '') {
 
     // Apply saved grid preferences for opened files
     try {
-        if (localStorage.getItem('ate_pref_show_grid') === '1') {
+        if (cfg_getShowGrid()) {
             tab.showGrid = true;
             if (!tab.gridColor) tab.gridColor = 'light';
         }
-        if (localStorage.getItem('ate_pref_show_game_grid') === '1') {
+        if (cfg_getShowGameGrid()) {
             tab.showGameGrid = true;
         }
     } catch (e) {}
@@ -385,7 +389,7 @@ export async function handleSaveTmp() {
                         }
                     }
                     if (!filePath) {
-                        const lastDir = window._lastNativeDirectory || localStorage.getItem('last_native_directory');
+                        const lastDir = window._lastNativeDirectory || cfg_getLastNativeDirectory();
                         if (lastDir) {
                             const candidate = lastDir.replace(/[/\\]+$/, '') + '\\' + curTab.fileName;
                             try {
@@ -414,7 +418,7 @@ export async function handleSaveTmp() {
                         const dir = filePath.substring(0, Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\')));
                         if (dir) {
                             window._lastNativeDirectory = dir;
-                            try { localStorage.setItem('last_native_directory', dir); } catch (e) {}
+                            cfg_setLastNativeDirectory(dir);
                         }
                         if (state.tmpData) state.tmpData.filePath = filePath;
                         if (curTab) {
@@ -601,6 +605,11 @@ async function handleExportTmpActionNative(buffer) {
         state.fileHandle = null;
         window._lastTmpFilePath = chosenPath;
         window._lastTmpFileHandle = null;
+        const chosenDir = chosenPath.substring(0, Math.max(chosenPath.lastIndexOf('/'), chosenPath.lastIndexOf('\\')));
+        if (chosenDir) {
+            window._lastNativeDirectory = chosenDir;
+            cfg_setLastNativeDirectory(chosenDir);
+        }
         if (state.tmpData) state.tmpData.filename = filename;
         state.savedHistoryPtr = state.historyPtr;
         state.hasChanges = false;

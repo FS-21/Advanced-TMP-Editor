@@ -38,6 +38,7 @@ JS_ORDER = [
     'ramp_types.js',
     'state.js',
     'native_bridge.js',
+    'config_store.js',
     'translations.js',
     'update_checker.js',
     'tmp_format.js',

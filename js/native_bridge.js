@@ -97,6 +97,9 @@ export async function nativeListenEvent(eventName, handler) {
 export async function nativeExitApp() {
     if (isNativeApp()) {
         try {
+            if (typeof window !== 'undefined' && typeof window.__ateFlushConfigSave === 'function') {
+                await window.__ateFlushConfigSave();
+            }
             await window.__TAURI__.core.invoke('force_exit_app');
         } catch (e) {
             console.error('[nativeExitApp] Failed:', e);

@@ -3,15 +3,18 @@ import { GAME_PALETTES } from './game_palettes.js';
 import { t } from './translations.js';
 import { pushHistory } from './history.js';
 import { state } from './state.js';
+import {
+    cfg_getPaletteLibrary, cfg_setPaletteLibrary,
+    cfg_getShowCnCReloaded, cfg_setShowCnCReloaded
+} from './config_store.js';
 
 
 // palette_menu.js — Palette Library & Palettes Menu Manager
-// Provides: PaletteLibrary (localStorage), menu rendering, Custom Palette Manager dialog
+// Provides: PaletteLibrary persistence, menu rendering, Custom Palette Manager dialog
 
 // ─────────────────────────────────────────────────────────────
-// STORAGE KEY & DEFAULTS
+// STORAGE & DEFAULTS
 // ─────────────────────────────────────────────────────────────
-const PAL_LIB_KEY = 'shpEditor_paletteLib';
 
 // Library structure:
 // {
@@ -30,9 +33,9 @@ function _defaultLib() {
 
 function loadLibrary() {
     try {
-        const raw = localStorage.getItem(PAL_LIB_KEY);
-        if (raw) {
-            _lib = JSON.parse(raw);
+        const loaded = cfg_getPaletteLibrary();
+        if (loaded && typeof loaded === 'object') {
+            _lib = loaded;
             if (!_lib.custom) _lib.custom = [];
             if (!_lib.lastUsed) _lib.lastUsed = [];
             if (!_lib.usageCount) _lib.usageCount = {};
@@ -41,7 +44,7 @@ function loadLibrary() {
             _lib = _defaultLib();
         }
     } catch (e) {
-        console.error('PaletteLibrary: failed to load from localStorage', e);
+        console.error('PaletteLibrary: failed to load config', e);
         _lib = _defaultLib();
     }
     return _lib;
@@ -49,10 +52,10 @@ function loadLibrary() {
 
 function saveLibrary() {
     try {
-        localStorage.setItem(PAL_LIB_KEY, JSON.stringify(_lib));
+        cfg_setPaletteLibrary(_lib);
     } catch (e) {
-        console.error('PaletteLibrary: failed to save to localStorage', e);
-        if (e.name === 'QuotaExceededError') {
+        console.error('PaletteLibrary: failed to save config', e);
+        if (e && e.name === 'QuotaExceededError') {
             alert(t('msg_pal_storage_full'));
         }
     }
@@ -201,21 +204,13 @@ export function updatePaletteSelectorUI(menuItemSelectorId, node) {
 // APPLY PALETTE  (shared by menu items AND manager dialog)
 // ─────────────────────────────────────────────────────────────
 export function isCnCReloadedEnabled() {
-    try {
-        const saved = localStorage.getItem('ate_pref_show_cncreloaded');
-        if (saved !== null) return saved === '1';
-    } catch (e) {}
-    return typeof window !== 'undefined' && typeof window.CnCReloadedMode !== 'undefined'
-        ? Boolean(window.CnCReloadedMode)
-        : true;
+    return cfg_getShowCnCReloaded();
 }
 
 export function setCnCReloadedMode(enabled) {
     const flag = Boolean(enabled);
     if (typeof window !== 'undefined') window.CnCReloadedMode = flag;
-    try {
-        localStorage.setItem('ate_pref_show_cncreloaded', flag ? '1' : '0');
-    } catch (e) {}
+    cfg_setShowCnCReloaded(flag);
     const crContainer = document.getElementById('palMenuCnCReloadedContainer');
     if (crContainer) {
         const hasPalettes = typeof GAME_PALETTES !== 'undefined' && Array.isArray(GAME_PALETTES.cncreloaded) && GAME_PALETTES.cncreloaded.length > 0;

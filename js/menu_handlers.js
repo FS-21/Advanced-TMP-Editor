@@ -25,6 +25,12 @@ import { renderPaletteSimple } from './ui.js';
 import { createNewTab } from './tabs.js';
 import { PREDEFINED_ZDATA } from './predefined_zdata.js';
 import { isNativeApp, nativeReadFile, nativeGetFileModifiedTime, nativeOpenFileDialog } from './native_bridge.js';
+import {
+    cfg_getStartupPalette, cfg_setStartupPalette,
+    cfg_getShowGrid, cfg_setShowGrid,
+    cfg_getShowGameGrid, cfg_setShowGameGrid,
+    cfg_getShowCnCReloaded, cfg_setShowCnCReloaded
+} from './config_store.js';
 import { hk_setupPreferencesUI, hk_renderPreferencesUI, hk_stopRecording } from './hotkeys.js';
 import { da_openZDataGenerator } from './depth_audit.js';
 import {
@@ -1772,11 +1778,13 @@ window.applyPredefinedZData = function(game, idx, targetType) {
 // ==========================================
 
 export function isDesktopApp() {
-    return Boolean(
-        (typeof window !== 'undefined' && (window.__TAURI__ || window.__TAURI_INTERNALS__ || window.__TAURI_IPC__ || window.IS_DESKTOP_EXE)) ||
-        (typeof location !== 'undefined' && (location.protocol === 'tauri:' || location.hostname.includes('tauri.localhost'))) ||
-        (typeof localStorage !== 'undefined' && localStorage.getItem('force_desktop_ui') === '1')
-    );
+    if (typeof window !== 'undefined' && (window.__ATE_NATIVE_CONFIG__ || window.__TAURI__ || window.__TAURI_INTERNALS__ || window.__TAURI_IPC__ || window.IS_DESKTOP_EXE)) {
+        return true;
+    }
+    if (typeof location !== 'undefined' && (location.protocol === 'tauri:' || location.hostname.includes('tauri.localhost'))) {
+        return true;
+    }
+    return typeof localStorage !== 'undefined' && localStorage.getItem('force_desktop_ui') === '1';
 }
 
 export function checkDesktopIntegration() {
@@ -1821,7 +1829,7 @@ export function populateStartupPaletteOptions() {
     const selPal = document.getElementById('selPrefStartupPalette');
     if (!selPal) return;
 
-    const currentVal = localStorage.getItem('ate_pref_startup_pal') || selPal.value || 'remember';
+    const currentVal = cfg_getStartupPalette() || selPal.value || 'remember';
     selPal.innerHTML = '';
 
     const optRemember = document.createElement('option');
@@ -1839,7 +1847,7 @@ export function populateStartupPaletteOptions() {
     if (typeof GAME_PALETTES !== 'undefined') {
         const showReloaded = (typeof window.isCnCReloadedEnabled === 'function')
             ? window.isCnCReloadedEnabled()
-            : (typeof window.CnCReloadedMode !== 'undefined' ? window.CnCReloadedMode : (localStorage.getItem('ate_pref_show_cncreloaded') !== '0'));
+            : cfg_getShowCnCReloaded();
         const gameDefs = [
             { key: 'ts', label: 'Tiberian Sun' },
             { key: 'ra2', label: 'Red Alert 2' },
@@ -1907,23 +1915,20 @@ export function openPreferencesDialog() {
         };
     }
 
-    const savedPal = localStorage.getItem('ate_pref_startup_pal');
+    const savedPal = cfg_getStartupPalette();
     const selPal = document.getElementById('selPrefStartupPalette');
     if (selPal && savedPal && selPal.querySelector(`option[value="${savedPal}"]`)) {
         selPal.value = savedPal;
     }
 
-    const savedGrid = localStorage.getItem('ate_pref_show_grid');
     const cbGrid = document.getElementById('cbPrefShowGrid');
-    if (cbGrid) cbGrid.checked = savedGrid === '1';
+    if (cbGrid) cbGrid.checked = cfg_getShowGrid();
 
-    const savedGameGrid = localStorage.getItem('ate_pref_show_game_grid');
     const cbGameGrid = document.getElementById('cbPrefShowGameGrid');
-    if (cbGameGrid) cbGameGrid.checked = savedGameGrid === '1';
+    if (cbGameGrid) cbGameGrid.checked = cfg_getShowGameGrid();
 
-    const savedReloaded = localStorage.getItem('ate_pref_show_cncreloaded');
     const cbReloaded = document.getElementById('cbPrefShowCnCReloaded');
-    if (cbReloaded) cbReloaded.checked = savedReloaded === null ? true : savedReloaded === '1';
+    if (cbReloaded) cbReloaded.checked = cfg_getShowCnCReloaded();
 
     if (typeof hk_setupPreferencesUI === 'function') {
         hk_setupPreferencesUI();
@@ -1987,18 +1992,18 @@ export function setupPreferencesDialog() {
         btnClose.onclick = () => {
             if (typeof hk_stopRecording === 'function') hk_stopRecording();
             const selPal = document.getElementById('selPrefStartupPalette');
-            if (selPal) localStorage.setItem('ate_pref_startup_pal', selPal.value);
+            if (selPal) cfg_setStartupPalette(selPal.value);
 
             const cbGrid = document.getElementById('cbPrefShowGrid');
-            if (cbGrid) localStorage.setItem('ate_pref_show_grid', cbGrid.checked ? '1' : '0');
+            if (cbGrid) cfg_setShowGrid(cbGrid.checked);
 
             const cbGameGrid = document.getElementById('cbPrefShowGameGrid');
-            if (cbGameGrid) localStorage.setItem('ate_pref_show_game_grid', cbGameGrid.checked ? '1' : '0');
+            if (cbGameGrid) cfg_setShowGameGrid(cbGameGrid.checked);
 
             const cbReloaded = document.getElementById('cbPrefShowCnCReloaded');
             if (cbReloaded) {
                 const isEnabled = cbReloaded.checked;
-                localStorage.setItem('ate_pref_show_cncreloaded', isEnabled ? '1' : '0');
+                cfg_setShowCnCReloaded(isEnabled);
                 if (typeof window.setCnCReloadedMode === 'function') {
                     window.setCnCReloadedMode(isEnabled);
                 }
@@ -2017,21 +2022,21 @@ export function setupPreferencesDialog() {
     const selPal = document.getElementById('selPrefStartupPalette');
     if (selPal) {
         selPal.onchange = () => {
-            localStorage.setItem('ate_pref_startup_pal', selPal.value);
+            cfg_setStartupPalette(selPal.value);
         };
     }
 
     const cbGrid = document.getElementById('cbPrefShowGrid');
     if (cbGrid) {
         cbGrid.onchange = () => {
-            localStorage.setItem('ate_pref_show_grid', cbGrid.checked ? '1' : '0');
+            cfg_setShowGrid(cbGrid.checked);
         };
     }
 
     const cbGameGrid = document.getElementById('cbPrefShowGameGrid');
     if (cbGameGrid) {
         cbGameGrid.onchange = () => {
-            localStorage.setItem('ate_pref_show_game_grid', cbGameGrid.checked ? '1' : '0');
+            cfg_setShowGameGrid(cbGameGrid.checked);
         };
     }
 
@@ -2039,7 +2044,7 @@ export function setupPreferencesDialog() {
     if (cbReloaded) {
         cbReloaded.onchange = () => {
             const isEnabled = cbReloaded.checked;
-            localStorage.setItem('ate_pref_show_cncreloaded', isEnabled ? '1' : '0');
+            cfg_setShowCnCReloaded(isEnabled);
             if (typeof window.setCnCReloadedMode === 'function') {
                 window.setCnCReloadedMode(isEnabled);
             }

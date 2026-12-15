@@ -42,6 +42,10 @@ import {
 } from './palette_menu.js';
 import { isNativeApp, nativeReadFile, nativeGetCliArgs, nativeListenEvent, nativeExitApp, nativeReadClipboardImage, nativeOpenUrl, nativeGetFileModifiedTime, nativeResolveDroppedFiles } from './native_bridge.js';
 import {
+    cfg_getShowGrid, cfg_getShowGameGrid, cfg_getStartupPalette,
+    cfg_getLastNativeDirectory, cfg_setLastNativeDirectory, cfg_flushConfigSave
+} from './config_store.js';
+import {
     hk_initHotkeys, hk_syncMenuShortcuts, hk_matchEvent, hk_getBinding,
     hk_isRecording, hk_isTextInput, hk_hasOpenModal, hk_renderPreferencesUI
 } from './hotkeys.js';
@@ -179,14 +183,14 @@ function init() {
             if (typeof setCnCReloadedMode === 'function') {
                 setCnCReloadedMode(isCnCReloadedEnabled());
             }
-            if (localStorage.getItem('ate_pref_show_grid') === '1') {
+            if (cfg_getShowGrid()) {
                 state.showGrid = true;
                 if (!state.gridColor) state.gridColor = 'light';
             }
-            if (localStorage.getItem('ate_pref_show_game_grid') === '1') {
+            if (cfg_getShowGameGrid()) {
                 state.showGameGrid = true;
             }
-            const startupPal = localStorage.getItem('ate_pref_startup_pal') || 'remember';
+            const startupPal = cfg_getStartupPalette() || 'remember';
             if (startupPal === 'remember') {
                 const recentId = getMostRecentPaletteId();
                 if (recentId) applyPaletteById(recentId, false);
@@ -1990,7 +1994,7 @@ export async function processSystemFileOpen(file, handle = null, filePath = null
                 } catch (e) {}
             }
             if (!targetFilePath) {
-                const lastDir = window._lastNativeDirectory || localStorage.getItem('last_native_directory');
+                const lastDir = window._lastNativeDirectory || cfg_getLastNativeDirectory();
                 if (lastDir) {
                     const candidate = lastDir.replace(/[/\\]+$/, '') + '\\' + file.name;
                     try {
@@ -2007,7 +2011,7 @@ export async function processSystemFileOpen(file, handle = null, filePath = null
             const dir = targetFilePath.substring(0, Math.max(targetFilePath.lastIndexOf('/'), targetFilePath.lastIndexOf('\\')));
             if (dir) {
                 window._lastNativeDirectory = dir;
-                try { localStorage.setItem('last_native_directory', dir); } catch (e) {}
+                cfg_setLastNativeDirectory(dir);
             }
         }
 
@@ -2129,7 +2133,7 @@ export async function openFilesBatch(files, fileHandles = [], filePaths = []) {
                 }
             }
             if (!filePath) {
-                const lastDir = window._lastNativeDirectory || localStorage.getItem('last_native_directory');
+                const lastDir = window._lastNativeDirectory || cfg_getLastNativeDirectory();
                 if (lastDir) {
                     const candidate = lastDir.replace(/[/\\]+$/, '') + '\\' + file.name;
                     try {
@@ -2146,7 +2150,7 @@ export async function openFilesBatch(files, fileHandles = [], filePaths = []) {
             const dir = filePath.substring(0, Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\')));
             if (dir) {
                 window._lastNativeDirectory = dir;
-                try { localStorage.setItem('last_native_directory', dir); } catch (e) {}
+                cfg_setLastNativeDirectory(dir);
             }
         }
 
@@ -2394,6 +2398,7 @@ if (isNativeApp()) {
 
 // Web mode unsaved warning before tab/window close
 window.addEventListener('beforeunload', (e) => {
+    cfg_flushConfigSave();
     if (state.activeTabIndex >= 0 && state.tabs && state.tabs[state.activeTabIndex]) {
         state.saveToTab(state.tabs[state.activeTabIndex]);
     }
@@ -2476,7 +2481,7 @@ document.addEventListener('drop', async (e) => {
     let filePaths = files.map(f => f.path || null);
     if (isNativeApp()) {
         try {
-            const lastDir = window._lastNativeDirectory || localStorage.getItem('last_native_directory') || null;
+            const lastDir = window._lastNativeDirectory || cfg_getLastNativeDirectory() || null;
             const resolved = await nativeResolveDroppedFiles(files, lastDir);
             if (Array.isArray(resolved) && resolved.length === files.length) {
                 filePaths = resolved.map((p, idx) => p || filePaths[idx] || null);

@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { cfg_getLanguage, cfg_setLanguage } from './config_store.js';
 
 export const TRANSLATIONS = {
     "en": {
@@ -5721,8 +5722,7 @@ export const AVAILABLE_LANGUAGES = [
 export let currentLanguage = "en";
 
 export function loadLanguage() {
-    if (typeof localStorage === 'undefined') return;
-    const saved = localStorage.getItem("tmp_editor_lang");
+    const saved = cfg_getLanguage();
     if (saved && TRANSLATIONS[saved]) {
         currentLanguage = saved;
     }
@@ -5731,9 +5731,7 @@ export function loadLanguage() {
 export function setLanguage(lang) {
     if (TRANSLATIONS[lang]) {
         currentLanguage = lang;
-        if (typeof localStorage !== 'undefined') {
-            localStorage.setItem("tmp_editor_lang", lang);
-        }
+        cfg_setLanguage(lang);
         applyTranslations();
         if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
             window.dispatchEvent(new CustomEvent('languagechange', { detail: { language: lang } }));

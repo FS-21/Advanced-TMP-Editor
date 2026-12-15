@@ -1,10 +1,9 @@
 /**
  * Configurable Keyboard Shortcuts Manager
- * Persists user overrides in localStorage and synchronizes menu badges live.
+ * Persists user overrides via the unified config store and synchronizes menu badges live.
  */
 import { t } from './translations.js';
-
-const _hkStorageKey = 'ate_custom_hotkeys_v1';
+import { cfg_getHotkeyOverrides, cfg_setHotkeyOverrides } from './config_store.js';
 
 const _hkCategoryOrder = [
     { id: 'file', labelKey: 'hk_cat_file' },
@@ -93,10 +92,7 @@ function _hkLoadOverrides() {
     _hkLoaded = true;
     _hkOverrides = {};
     try {
-        if (typeof localStorage === 'undefined') return;
-        const raw = localStorage.getItem(_hkStorageKey);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
+        const parsed = cfg_getHotkeyOverrides();
         if (parsed && typeof parsed === 'object') {
             for (const [id, val] of Object.entries(parsed)) {
                 if (_hkActionMap.has(id) && typeof val === 'string') {
@@ -111,8 +107,7 @@ function _hkLoadOverrides() {
 
 function _hkSaveOverrides() {
     try {
-        if (typeof localStorage === 'undefined') return;
-        localStorage.setItem(_hkStorageKey, JSON.stringify(_hkOverrides));
+        cfg_setHotkeyOverrides(_hkOverrides);
     } catch (e) {
         console.warn('[Hotkeys] Failed to save overrides:', e);
     }
