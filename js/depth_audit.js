@@ -1109,8 +1109,15 @@ export function da_syncRealZBarUi(footZ = null) {
     if (bgSel && bgSel.value !== _daRealZ.bg) bgSel.value = _daRealZ.bg;
     if (autoChk && autoChk.checked !== _daRealZ.autoHeight) autoChk.checked = _daRealZ.autoHeight;
     if (hIn) {
-        hIn.disabled = Boolean(_daRealZ.autoHeight);
+        const autoDisabled = Boolean(_daRealZ.autoHeight);
+        hIn.disabled = autoDisabled;
         if (document.activeElement !== hIn) hIn.value = String(_daRealZ.height);
+        const btnHm = document.getElementById('btnRzHeightMinus');
+        const btnHp = document.getElementById('btnRzHeightPlus');
+        const hWrap = document.getElementById('rzHeightStepper');
+        if (btnHm) btnHm.disabled = autoDisabled;
+        if (btnHp) btnHp.disabled = autoDisabled;
+        if (hWrap) hWrap.classList.toggle('is-disabled', autoDisabled);
     }
     if (adjIn && document.activeElement !== adjIn) adjIn.value = String(_daRealZ.zAdjust);
     if (gradSel) {
@@ -1692,14 +1699,22 @@ export function da_openZDataGenerator(initialTab = 'procedural') {
                     <select class="da-zgen-sel" data-da-zgen-preset>${presetOpts}</select>
                 </label>
                 <div class="da-zgen-row2">
-                    <label class="da-zgen-field">
+                    <div class="da-zgen-field">
                         <span>${_daEscapeHtml(t('zgen_min'))}</span>
-                        <input type="number" class="da-zgen-num" data-da-zgen-pmin min="0" max="254" step="1" value="${_daZGen.procMin}">
-                    </label>
-                    <label class="da-zgen-field">
+                        <div class="input-stepper da-zgen-stepper" data-da-zgen-step-wrap="pmin">
+                            <button type="button" class="step-btn step-btn-minus" data-da-step="-1">−</button>
+                            <input type="number" class="input-step da-stepper-input" data-da-zgen-pmin min="0" max="254" step="1" value="${_daZGen.procMin}">
+                            <button type="button" class="step-btn step-btn-plus" data-da-step="1">+</button>
+                        </div>
+                    </div>
+                    <div class="da-zgen-field">
                         <span>${_daEscapeHtml(t('zgen_max'))}</span>
-                        <input type="number" class="da-zgen-num" data-da-zgen-pmax min="0" max="254" step="1" value="${_daZGen.procMax}">
-                    </label>
+                        <div class="input-stepper da-zgen-stepper" data-da-zgen-step-wrap="pmax">
+                            <button type="button" class="step-btn step-btn-minus" data-da-step="-1">−</button>
+                            <input type="number" class="input-step da-stepper-input" data-da-zgen-pmax min="0" max="254" step="1" value="${_daZGen.procMax}">
+                            <button type="button" class="step-btn step-btn-plus" data-da-step="1">+</button>
+                        </div>
+                    </div>
                 </div>
                 <div class="da-zgen-checks">
                     <label class="da-zgen-chk">
@@ -1719,14 +1734,22 @@ export function da_openZDataGenerator(initialTab = 'procedural') {
 
             <div class="da-zgen-pane" data-da-zgen-pane="extra"${_daZGen.tab === 'extra' ? '' : ' hidden'}>
                 <div class="da-zgen-row2">
-                    <label class="da-zgen-field">
+                    <div class="da-zgen-field">
                         <span>${_daEscapeHtml(t('zgen_min'))}</span>
-                        <input type="number" class="da-zgen-num" data-da-zgen-emin min="0" max="254" step="1" value="${_daZGen.extraMin}">
-                    </label>
-                    <label class="da-zgen-field">
+                        <div class="input-stepper da-zgen-stepper">
+                            <button type="button" class="step-btn step-btn-minus" data-da-step="-1">−</button>
+                            <input type="number" class="input-step da-stepper-input" data-da-zgen-emin min="0" max="254" step="1" value="${_daZGen.extraMin}">
+                            <button type="button" class="step-btn step-btn-plus" data-da-step="1">+</button>
+                        </div>
+                    </div>
+                    <div class="da-zgen-field">
                         <span>${_daEscapeHtml(t('zgen_max'))}</span>
-                        <input type="number" class="da-zgen-num" data-da-zgen-emax min="0" max="254" step="1" value="${_daZGen.extraMax}">
-                    </label>
+                        <div class="input-stepper da-zgen-stepper">
+                            <button type="button" class="step-btn step-btn-minus" data-da-step="-1">−</button>
+                            <input type="number" class="input-step da-stepper-input" data-da-zgen-emax min="0" max="254" step="1" value="${_daZGen.extraMax}">
+                            <button type="button" class="step-btn step-btn-plus" data-da-step="1">+</button>
+                        </div>
+                    </div>
                 </div>
                 <div class="da-zgen-hint">${_daEscapeHtml(t('zgen_hover_hint'))}</div>
                 <div class="da-zimg-grid">${extraBtns}</div>
@@ -1829,8 +1852,13 @@ export function da_openZDataGenerator(initialTab = 'procedural') {
             if (tgtsLbl) tgtsLbl.textContent = t('zgen_targets').replace('{{count}}', String(partCount));
             if (warnEl) warnEl.hidden = !(state.visualMode === 'zdata' && !isVoid && maxOut > 31);
             if (applyBtn) applyBtn.disabled = targets.length === 0;
-            if (pMinIn) pMinIn.disabled = isVoid || isCellRamp;
-            if (pMaxIn) pMaxIn.disabled = isVoid || isCellRamp;
+            const rangeLocked = isVoid || isCellRamp;
+            if (pMinIn) pMinIn.disabled = rangeLocked;
+            if (pMaxIn) pMaxIn.disabled = rangeLocked;
+            pop.querySelectorAll('[data-da-zgen-step-wrap]').forEach((wrap) => {
+                wrap.classList.toggle('is-disabled', rangeLocked);
+                wrap.querySelectorAll('button').forEach((b) => { b.disabled = rangeLocked; });
+            });
             if (invIn) invIn.disabled = isVoid;
 
             if (stageOverlayActive && targets.length > 0) {
@@ -2054,6 +2082,46 @@ export function da_openZDataGenerator(initialTab = 'procedural') {
         hdrEl.addEventListener('pointercancel', stopDrag);
         hdrEl.addEventListener('lostpointercapture', stopDrag);
     }
+
+    pop.querySelectorAll('.da-zgen-stepper').forEach((stepper) => {
+        const input = stepper.querySelector('input');
+        stepper.querySelectorAll('[data-da-step]').forEach((btn) => {
+            const delta = Number.parseInt(btn.getAttribute('data-da-step'), 10) || 0;
+            let timer = null;
+            let delay = 360;
+            const applyStep = (ev) => {
+                if (!input || input.disabled) return;
+                const mod = (ev && ev.ctrlKey) ? 5 : 1;
+                const min = input.hasAttribute('min') ? Number.parseInt(input.getAttribute('min'), 10) : 0;
+                const max = input.hasAttribute('max') ? Number.parseInt(input.getAttribute('max'), 10) : 254;
+                const cur = Number.parseInt(input.value, 10) || 0;
+                input.value = String(Math.max(min, Math.min(max, cur + delta * mod)));
+                input.dispatchEvent(new Event('input'));
+                input.dispatchEvent(new Event('change'));
+            };
+            const stop = () => {
+                if (timer !== null) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+                delay = 360;
+            };
+            const tick = (ev) => {
+                applyStep(ev);
+                delay = Math.max(45, Math.round(delay * 0.72));
+                timer = setTimeout(() => tick(ev), delay);
+            };
+            btn.addEventListener('pointerdown', (ev) => {
+                if (ev.button !== 0 || btn.disabled) return;
+                ev.preventDefault();
+                stop();
+                tick(ev);
+            });
+            btn.addEventListener('pointerup', stop);
+            btn.addEventListener('pointerleave', stop);
+            btn.addEventListener('pointercancel', stop);
+        });
+    });
 
     document.body.appendChild(pop);
     _daZGen.popEl = pop;

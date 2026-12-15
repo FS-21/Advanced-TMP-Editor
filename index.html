@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const APP_VERSION = 'v2.2.1';</script>
+    <script>const APP_VERSION = 'v2.2.2';</script>
     <script>
         window.CnCReloadedMode = (localStorage.getItem('ate_pref_show_cncreloaded') !== '0');
         document.addEventListener("DOMContentLoaded", () => {
@@ -1631,14 +1631,14 @@
                                     <button type="button" class="da-seg-btn" data-da-sub="seams" data-i18n="audit_sub_seams">Seams &amp; Masks</button>
                                 </div>
                                 <select id="daScaleSel" class="input-dark da-sel">
-                                    <option value="cell" data-i18n="audit_scale_cell">Cell (0..H-1)</option>
-                                    <option value="auto" data-i18n="audit_scale_auto">Auto (min..max)</option>
-                                    <option value="literal" data-i18n="audit_scale_literal">Literal (0..255)</option>
-                                    <option value="heat" data-i18n="audit_scale_heat">Heatmap</option>
+                                    <option value="cell" data-i18n="audit_scale_cell">Cell (0..H-1) — Standard tile depth</option>
+                                    <option value="auto" data-i18n="audit_scale_auto">Auto (min..max) — Stretch used range</option>
+                                    <option value="literal" data-i18n="audit_scale_literal">Literal (0..255) — Raw 1:1 byte value</option>
+                                    <option value="heat" data-i18n="audit_scale_heat">Heatmap — False-color depth</option>
                                 </select>
                                 <select id="daRefSel" class="input-dark da-sel" hidden>
-                                    <option value="flat" data-i18n="audit_ref_flat">Ref: Flat (H-1-Y)</option>
-                                    <option value="capped" data-i18n="audit_ref_capped">Ref: Capped (H/2)</option>
+                                    <option value="flat" data-i18n="audit_ref_flat">Ref: Flat (H-1-Y) — Full cell ramp</option>
+                                    <option value="capped" data-i18n="audit_ref_capped">Ref: Capped (H/2) — Half-height flat</option>
                                 </select>
                                 <button type="button" id="daOpenZGenBtn" class="da-tool-btn" data-i18n="zgen_title" data-i18n-tooltip="tt_zgen_open">Z-Data Generator</button>
                                 <div id="depthAuditChips" class="da-chips"></div>
@@ -1662,28 +1662,36 @@
                             <label class="da-ztest-field">
                                 <span data-i18n="ztest_bg">Background</span>
                                 <select id="rzBgSel" class="input-dark da-sel">
-                                    <option value="normal" data-i18n="ztest_bg_normal">Normal</option>
-                                    <option value="zbuffer" data-i18n="ztest_bg_zbuffer">Composite Z-Buffer</option>
+                                    <option value="normal" data-i18n="ztest_bg_normal">Normal — Textured terrain</option>
+                                    <option value="zbuffer" data-i18n="ztest_bg_zbuffer">Composite Z-Buffer — 16-bit depth map</option>
                                 </select>
                             </label>
                             <label class="da-ztest-check">
                                 <input type="checkbox" id="rzAutoHeight" checked>
                                 <span data-i18n="ztest_auto_height">Auto height</span>
                             </label>
-                            <label class="da-ztest-field">
+                            <div class="da-ztest-field">
                                 <span data-i18n="ztest_height">Height</span>
-                                <input type="number" id="rzHeightIn" class="input-dark da-num" min="0" max="15" step="1" value="0">
-                            </label>
-                            <label class="da-ztest-field">
+                                <div id="rzHeightStepper" class="input-stepper da-stepper">
+                                    <button type="button" id="btnRzHeightMinus" class="step-btn step-btn-minus">−</button>
+                                    <input type="number" id="rzHeightIn" class="input-step da-stepper-input" min="0" max="15" step="1" value="0">
+                                    <button type="button" id="btnRzHeightPlus" class="step-btn step-btn-plus">+</button>
+                                </div>
+                            </div>
+                            <div class="da-ztest-field">
                                 <span data-i18n="ztest_adjust">Z Adjust</span>
-                                <input type="number" id="rzAdjustIn" class="input-dark da-num" min="-64" max="64" step="1" value="0">
-                            </label>
+                                <div id="rzAdjustStepper" class="input-stepper da-stepper">
+                                    <button type="button" id="btnRzAdjustMinus" class="step-btn step-btn-minus">−</button>
+                                    <input type="number" id="rzAdjustIn" class="input-step da-stepper-input" min="-64" max="64" step="1" value="0">
+                                    <button type="button" id="btnRzAdjustPlus" class="step-btn step-btn-plus">+</button>
+                                </div>
+                            </div>
                             <label class="da-ztest-field">
                                 <span data-i18n="ztest_gradient">Gradient</span>
                                 <select id="rzGradSel" class="input-dark da-sel">
-                                    <option value="deg90" data-i18n="ztest_grad_90">Vertical (90°)</option>
-                                    <option value="deg45" data-i18n="ztest_grad_45">Angled (45°)</option>
-                                    <option value="ground" data-i18n="ztest_grad_0">Ground (0°)</option>
+                                    <option value="deg90" data-i18n="ztest_grad_90">Vertical (90°) — Upright wall/unit</option>
+                                    <option value="deg45" data-i18n="ztest_grad_45">Angled (45°) — Sloped roof/ramp</option>
+                                    <option value="ground" data-i18n="ztest_grad_0">Ground (0°) — Flat on terrain</option>
                                 </select>
                             </label>
                             <span id="rzStatusChip" class="da-ztest-status"></span>
@@ -2816,7 +2824,7 @@
             <div id="prefUpdatesCard" class="uc-pref-card" hidden style="display: none;">
                 <div class="uc-pref-header">
                     <span data-i18n="lbl_pref_updates">🔄 Updates</span>
-                    <span id="prefUpdatesVersionBadge" class="uc-version-pill">v2.2.1</span>
+                    <span id="prefUpdatesVersionBadge" class="uc-version-pill">v2.2.2</span>
                 </div>
                 <p class="uc-pref-desc" data-i18n="lbl_pref_updates_desc">
                     Automatically check GitHub Releases for new desktop versions of Advanced TMP Editor.
@@ -2863,7 +2871,7 @@
                     <h3 style="color: var(--accent); margin: 0; font-size: 16px; letter-spacing: 1px; font-family: monospace;" data-i18n="dlg_about_title">
                         ABOUT ADVANCED TMP EDITOR
                     </h3>
-                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.2.1</span>
+                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.2.2</span>
                 </div>
                 <div style="font-size: 12px; color: #a0aec0; margin-top: 4px; font-family: monospace;" data-i18n="lbl_about_subtitle">
                     Advanced TMP Tile Set Editor for Tiberian Sun &amp; Red Alert 2
@@ -2943,7 +2951,7 @@
 
         <div class="uc-version-row">
             <div class="uc-version-compare">
-                <span id="ucCurrentVersionBadge" class="uc-ver-badge uc-ver-current">v2.2.1</span>
+                <span id="ucCurrentVersionBadge" class="uc-ver-badge uc-ver-current">v2.2.2</span>
                 <span class="uc-ver-arrow" aria-hidden="true">&rarr;</span>
                 <span id="ucRemoteVersionBadge" class="uc-ver-badge uc-ver-remote">v2.3.0</span>
             </div>

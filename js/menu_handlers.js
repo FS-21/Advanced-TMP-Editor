@@ -521,6 +521,7 @@ function setupSteppers() {
         const btnInc = stepper.querySelector('button:last-of-type');
 
         const updateValue = (delta, ev) => {
+            if (!input || input.disabled) return;
             const stepMod = (ev && ev.ctrlKey) ? 5 : 1;
             const isPct = input.id === 'inpResizePct';
 
