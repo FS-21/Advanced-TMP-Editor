@@ -8,6 +8,18 @@ import { updateUIState } from './main.js';
 import { TmpTsFile } from './tmp_format.js';
 import { t } from './translations.js';
 import { isNativeApp, nativeWriteClipboardImage, nativeReadClipboardImage, nativeWriteClipboardText, nativeReadClipboardText } from './native_bridge.js';
+import {
+    da_defaultExtraZRange,
+    da_evalExtraZByte,
+    da_renderDepthAuditToImageData,
+    da_prepareRealZMode,
+    da_isRealZBufferBg,
+    da_syncBarUi,
+    da_syncRealZBarUi,
+    da_renderRealZOverlay,
+    da_renderZPreviewOverlay,
+    da_notifyGeneratorRefresh
+} from './depth_audit.js';
 
 let _worldCanvas = null;
 let _worldBounds = { minX: 0, minY: 0, width: 0, height: 0 };
@@ -159,7 +171,12 @@ export function updateCanvasSize() {
             elements.canvasWrapper.style.width = w_css + "px";
             elements.canvasWrapper.style.height = h_css + "px";
 
-            [elements.mainCanvas, elements.overlayCanvas].forEach(c => {
+            [
+                elements.mainCanvas,
+                elements.overlayCanvas,
+                document.getElementById('zpreviewOverlayCanvas'),
+                document.getElementById('ztestOverlayCanvas')
+            ].forEach(c => {
                 if (!c) return;
                 c.style.width = w_css + "px";
                 c.style.height = h_css + "px";
@@ -624,7 +641,13 @@ export function renderCanvas() {
         if (elements.canvasWrapper) elements.canvasWrapper.classList.add('checkerboard-bg');
     }
 
-    if (!state.tmpData) return;
+    if (!state.tmpData) {
+        da_syncBarUi();
+        da_syncRealZBarUi();
+        da_renderRealZOverlay();
+        da_renderZPreviewOverlay();
+        return;
+    }
 
     const imgData = ctx.createImageData(w, h);
     const d = imgData.data;
@@ -660,8 +683,14 @@ export function renderCanvas() {
     // Coverage mask for Z-Data mode: tracks which pixels already have valid Z data (0-31).
     // RED pixels (Z 32-254) must not overwrite solid grey from other tiles below.
     const zValidMask = state.visualMode === 'zdata' ? new Uint8Array(w * h) : null;
+    const isDepthAuditMode = state.visualMode === 'depth_audit';
+    const isRealZBufferOnly = da_isRealZBufferBg();
 
-    for (let i = 0; i < state.tiles.length; i++) {
+    if (isDepthAuditMode) {
+        da_renderDepthAuditToImageData(d, w, h);
+    } else if (isRealZBufferOnly) {
+        da_prepareRealZMode(d, w, h);
+    } else for (let i = 0; i < state.tiles.length; i++) {
         const tile = state.tiles[i];
         if (!tile || !tile.tileHeader) continue;
 
@@ -857,6 +886,10 @@ export function renderCanvas() {
         } // end else (image mode)
     }
 
+    if (state.visualMode === 'real_zdata' && !isRealZBufferOnly) {
+        da_prepareRealZMode(d, w, h);
+    }
+
     // 3. Pixel-art tile selection highlights (drawn at 1:1, CSS zoom handles scaling)
     tilesToHighlight.forEach(idx => {
         const tile = state.tiles[idx];
@@ -900,6 +933,11 @@ export function renderCanvas() {
     if (state.showGameGrid) {
         _renderGameGrid(ctx, w, h);
     }
+    da_syncBarUi();
+    da_syncRealZBarUi();
+    da_renderRealZOverlay();
+    da_renderZPreviewOverlay();
+    da_notifyGeneratorRefresh();
     updateActiveTilePreview();
     if (typeof updateMenuState === 'function') updateMenuState(state.tiles.length > 0);
 }
@@ -3027,7 +3065,8 @@ export async function showDeleteConfirmation(items) {
 export async function generateExportDataFromSelection(mode) {
     try {
         const isTotal = mode.includes('total');
-        const isZMode = mode.includes('z') || mode.includes('_z_');
+        const isZRawMode = mode.startsWith('zraw_');
+        const isZMode = isZRawMode || mode.includes('z') || mode.includes('_z_');
         const sorted = Array.from(state.tileSelection).sort((a, b) => a - b);
         
         if (state.tileSelection.size === 0 && !isTotal) return null;
@@ -3060,7 +3099,7 @@ export async function generateExportDataFromSelection(mode) {
             }
             if (includeExtra && t.tileHeader.has_extra_data) {
                 const drawImg = mode === 'img_extra' || mode === 'img_merged' || mode === 'img_total' || mode === 'place_extra' || mode === 'place_merged' || mode === 'place_total' || mode === 'only_extra' || mode === 'full';
-                const drawZ = mode === 'z_extra' || mode === 'z_merged' || mode === 'z_total' || mode === 'only_extra' || mode === 'full';
+                const drawZ = mode === 'z_extra' || mode === 'z_merged' || mode === 'z_total' || mode === 'zraw_extra' || mode === 'zraw_merged' || mode === 'zraw_total' || mode === 'only_extra' || mode === 'full';
 
                 let ew = 0, eh = 0;
                 if (drawImg && t.extraImageData) {
@@ -3115,7 +3154,9 @@ export async function generateExportDataFromSelection(mode) {
 
         const zLUT = new Uint32Array(256);
         for (let i = 0; i < 256; i++) {
-            if (i < 32) {
+            if (isZRawMode) {
+                zLUT[i] = (255 << 24) | (i << 16) | (i << 8) | i;
+            } else if (i < 32) {
                 const gray = Math.round((i * 255) / 31);
                 zLUT[i] = (255 << 24) | (gray << 16) | (gray << 8) | gray;
             } else {
@@ -3184,8 +3225,13 @@ export async function generateExportDataFromSelection(mode) {
                 } else {
                     // Regular copy: skip transparent or garbage pixels
                     if (isZ) {
-                        if (px >= 32) continue; // Z-Data is 0-31. 255 is transparent. 32-254 is garbage.
-                        if (!isBase && px === 0) continue; // Extra Data treats 0 as void
+                        if (isZRawMode) {
+                            if (isBase && !TmpTsFile.isInsideWestwoodDiamond(localX, localY, bw, bh)) continue;
+                            if (!isBase && px === 255) continue;
+                        } else {
+                            if (px >= 32) continue; // Z-Data is 0-31. 255 is transparent. 32-254 is garbage.
+                            if (!isBase && px === 0) continue; // Extra Data treats 0 as void
+                        }
                     } else {
                         if (px === 0) continue; 
                     }
@@ -3212,7 +3258,7 @@ export async function generateExportDataFromSelection(mode) {
             const elevation = state.flatCells ? 0 : t.tileHeader.height * halfCy;
             
             const drawBaseImg = mode === 'img_cell' || mode === 'img_merged' || mode === 'img_total' || mode === 'place_cell' || mode === 'place_merged' || mode === 'place_total';
-            const drawBaseZ = mode === 'z_cell' || mode === 'z_merged' || mode === 'z_total';
+            const drawBaseZ = mode === 'z_cell' || mode === 'z_merged' || mode === 'z_total' || mode === 'zraw_cell' || mode === 'zraw_merged' || mode === 'zraw_total';
 
             if (drawBaseImg) {
                 drawLayer(t.data, t.tileHeader.x, t.tileHeader.y - elevation, baseW, baseH, false, true);
@@ -3223,7 +3269,7 @@ export async function generateExportDataFromSelection(mode) {
 
             if (t.tileHeader.has_extra_data) {
                 const drawExtraImg = mode === 'img_extra' || mode === 'img_merged' || mode === 'img_total' || mode === 'place_extra' || mode === 'place_merged' || mode === 'place_total';
-                const drawExtraZ = mode === 'z_extra' || mode === 'z_merged' || mode === 'z_total';
+                const drawExtraZ = mode === 'z_extra' || mode === 'z_merged' || mode === 'z_total' || mode === 'zraw_extra' || mode === 'zraw_merged' || mode === 'zraw_total';
 
                 if (drawExtraImg && t.extraImageData) {
                     const eCx = t._extraImg_cx || t.tileHeader.cx_extra;
@@ -3238,12 +3284,12 @@ export async function generateExportDataFromSelection(mode) {
             }
         }
 
-        if (isZMode) {
+        if (isZMode && !isZRawMode) {
             ctx.globalCompositeOperation = 'destination-over';
             ctx.fillStyle = '#000';
             ctx.fillRect(0, 0, totalW, totalH);
             ctx.globalCompositeOperation = 'source-over';
-        } else if (state.showBackground) {
+        } else if (!isZMode && state.showBackground) {
             const bg = (currentPalette && currentPalette[0]) || { r: 0, g: 0, b: 255 };
             ctx.globalCompositeOperation = 'destination-over';
             ctx.fillStyle = `rgb(${bg.r},${bg.g},${bg.b})`;
@@ -3297,11 +3343,11 @@ export async function copySelectedTiles(mode = 'full') {
                 copy.zData = null; copy.extraImageData = null; copy.extraZData = null;
             } else if (mode === 'img_extra') {
                 copy.data = null; copy.zData = null; copy.extraZData = null;
-            } else if (mode === 'z_merged') {
+            } else if (mode === 'z_merged' || mode === 'zraw_merged') {
                 copy.data = null; copy.extraImageData = null;
-            } else if (mode === 'z_cell') {
+            } else if (mode === 'z_cell' || mode === 'zraw_cell') {
                 copy.data = null; copy.extraImageData = null; copy.extraZData = null;
-            } else if (mode === 'z_extra') {
+            } else if (mode === 'z_extra' || mode === 'zraw_extra') {
                 copy.data = null; copy.zData = null; copy.extraImageData = null;
             }
             if (copy.data) copy.data = new Uint8Array(copy.data);
@@ -3465,7 +3511,7 @@ export async function saveSelectedTilesToFile(mode) {
         if (!data) return;
 
         const isZ = mode.includes('z');
-        const defaultName = isZ ? "z_mask.png" : "image.png";
+        const defaultName = mode.startsWith('zraw_') ? "z_mask_raw.png" : (isZ ? "z_mask.png" : "image.png");
 
         // Modern File System Access API
         if (window.showSaveFilePicker) {
@@ -4009,7 +4055,8 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
     const isMerged = mode.includes('merged');
     
     if (isTotal || (isMerged && targets.length > 0)) {
-        const isZ = mode.includes('z');
+        const isZRaw = mode.startsWith('zraw_');
+        const isZ = isZRaw || mode.includes('z');
         const halfCy = state.cy / 2;
         
         let minX = Infinity, minY = Infinity;
@@ -4113,7 +4160,9 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
                         let val = 0;
                         if (isZ) {
                             const gray = (r + g + b) / 3;
-                            val = Math.max(0, Math.min(31, Math.round(gray * 31 / 255)));
+                            val = isZRaw
+                                ? Math.max(0, Math.min(255, Math.round(gray)))
+                                : Math.max(0, Math.min(31, Math.round(gray * 31 / 255)));
                         } else {
                             val = _findClosestPaletteIndex(r, g, b, palette);
                         }
@@ -4198,7 +4247,8 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
 
 
     // 1. Process to Buffer (Indexed or Grayscale) for single tile paste
-    const isZMode = mode.includes('z');
+    const isZRawMode = mode.startsWith('zraw_');
+    const isZMode = isZRawMode || mode.includes('z');
     const buffer = new Uint8Array(w * h);
     const tW = state.cx;
     const tH = state.cy;
@@ -4211,12 +4261,13 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
         const a = pixels[offset+3];
         
         if (isZMode) {
-            // Take Gray and scale back from 0-255 to 0-31 for TMP 5-bit Z-buffer
             if (a < 128) {
-                buffer[i] = 0;
+                buffer[i] = isZRawMode ? 255 : 0;
             } else {
                 const gray = (r + g + b) / 3;
-                buffer[i] = Math.max(0, Math.min(31, Math.round(gray * 31 / 255)));
+                buffer[i] = isZRawMode
+                    ? Math.max(0, Math.min(255, Math.round(gray)))
+                    : Math.max(0, Math.min(31, Math.round(gray * 31 / 255)));
             }
         } else {
             // Find closest palette index
@@ -4239,16 +4290,21 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
                     _mergeBuffers(t.data, buffer, false, isForced);
                 }
             }
-            if (mode === 'z_cell') {
+            if (mode === 'z_cell' || mode === 'zraw_cell') {
                 if (w === tW && h === tH) {
+                    if (!t.zData || t.zData.length !== tW * tH) t.zData = new Uint8Array(tW * tH).fill(0);
                     _mergeBuffers(t.zData, buffer, true, isForced);
+                    if (t.tileHeader) {
+                        t.tileHeader.has_z_data = 1;
+                        t.tileHeader.flags = (t.tileHeader.flags || 0) | 0x02;
+                    }
                 }
             }
 
             // 2. Extra Data Handling (single-tile paste from system clipboard image)
             // PHILOSOPHY: The pasted image w×h IS the truth. Convert pixels → format, replace buffer.
             // No dependency on what was there before. No size matching required.
-            if (mode.includes('extra') || mode === 'z_extra') {
+            if (mode.includes('extra') || mode === 'z_extra' || mode === 'zraw_extra') {
                 const isZMode = mode.includes('z');
                 
                 // Ensure tile has header
@@ -4349,19 +4405,23 @@ function _pasteFromImageBuffer(imgData, mode, isForced) {
             }
         }
         
-        if (mode === 'z_cell') {
+        if (mode === 'z_cell' || mode === 'zraw_cell') {
             newTile.zData = new Uint8Array(tW * tH).fill(0);
             if (w === tW && h === tH) {
                 newTile.zData.set(buffer);
             }
+            newTile.tileHeader.has_z_data = 1;
+            newTile.tileHeader.flags = (newTile.tileHeader.flags || 0) | 0x02;
         }
         
-        if (mode === 'z_extra' || mode === 'z_merged') {
-            if (mode === 'z_extra' || (w !== tW || h !== tH)) {
+        if (mode === 'z_extra' || mode === 'z_merged' || mode === 'zraw_extra' || mode === 'zraw_merged') {
+            if (mode === 'z_extra' || mode === 'zraw_extra' || (w !== tW || h !== tH)) {
                 newTile.extraZData = new Uint8Array(buffer);
                 newTile.tileHeader.cx_extra = w;
                 newTile.tileHeader.cy_extra = h;
                 newTile.tileHeader.has_extra_data = 1;
+                newTile.tileHeader.has_z_data = 1;
+                newTile.tileHeader.flags = (newTile.tileHeader.flags || 0) | 0x03;
             }
         }
         state.tiles.push(newTile);
@@ -8111,87 +8171,54 @@ const RA2_Z_DEPTH_MIN = 15;
 const RA2_Z_DEPTH_MAX = 30; 
 
 /**
- * Generates Z-Data for selected tiles using a procedural gradient.
- * @param {string} mode - 'vdown', 'vup', 'hright', 'hleft', 'mirrorv', 'mirrorh'
+ * Generates Z-Data for selected tiles using a procedural gradient or canonical face ramp.
+ * @param {string} mode - 'vdown', 'vup', 'hright', 'hleft', 'mirrorv', 'mirrorv_inv', 'mirrorh', 'mirrorh_inv', 'canonical_face'
+ * @param {{ minZ?: number, maxZ?: number } | null} opts - Optional custom depth bounds (0..254)
  */
-export function generateZDataForSelectedTiles(mode = 'vdown') {
+export function generateZDataForSelectedTiles(mode = 'vdown', opts = null) {
     if (state.tileSelection.size === 0) return;
 
-    // Use game-specific depth ranges (TS multiples like 96x48 follow TS depth defaults)
-    const useTsRange = TmpTsFile.prefersTsStyle(state.cx, state.cy);
-    const zMin = useTsRange ? TS_Z_DEPTH_MIN : RA2_Z_DEPTH_MIN;
-    const zMax = useTsRange ? TS_Z_DEPTH_MAX : RA2_Z_DEPTH_MAX;
-    const zRange = zMax - zMin;
+    const bw = Math.max(4, Number(state.cx) || 60);
+    const bh = Math.max(2, Number(state.cy) || 30);
+    const defRange = da_defaultExtraZRange(bw, bh);
+    const rawMin = (opts && Number.isFinite(Number(opts.minZ))) ? Number(opts.minZ) : defRange.min;
+    const rawMax = (opts && Number.isFinite(Number(opts.maxZ))) ? Number(opts.maxZ) : defRange.max;
+    const zMin = Math.max(0, Math.min(254, Math.min(rawMin, rawMax)));
+    const zMax = Math.max(0, Math.min(254, Math.max(rawMin, rawMax)));
 
     const updatedIndices = [];
     for (const idx of state.tileSelection) {
-        const t = state.tiles[idx];
-        if (t && t.tileHeader && t.tileHeader.has_extra_data && t.extraImageData && t.extraZData) {
-            const buffer = t.extraImageData;
-            const cx = t._extraImg_cx || t.tileHeader.cx_extra;
-            const cy = t._extraImg_cy || t.tileHeader.cy_extra;
-            
+        const tile = state.tiles[idx];
+        if (tile && tile.tileHeader && tile.tileHeader.has_extra_data && tile.extraImageData) {
+            const buffer = tile.extraImageData;
+            const cx = tile._extraImg_cx || tile.tileHeader.cx_extra;
+            const cy = tile._extraImg_cy || tile.tileHeader.cy_extra;
+            if (!cx || !cy) continue;
+
             const newZBuffer = new Uint8Array(buffer.length).fill(255);
+            const relOffX = (Number(tile.tileHeader.x_extra) || 0) - (Number(tile.tileHeader.x) || 0);
 
             for (let i = 0; i < buffer.length; i++) {
                 const colorIdx = buffer[i];
                 if (colorIdx === 0) {
-                    newZBuffer[i] = 255; // Transparency / No Depth
+                    newZBuffer[i] = 255;
                 } else {
                     const px = i % cx;
                     const py = Math.floor(i / cx);
-                    let factor = 0.5;
-
-                    switch (mode) {
-                        case 'vdown':
-                            factor = cy > 1 ? (py / (cy - 1)) : 0;
-                            break;
-                        case 'vup':
-                            factor = cy > 1 ? (1 - (py / (cy - 1))) : 0;
-                            break;
-                        case 'hright':
-                            factor = cx > 1 ? (px / (cx - 1)) : 0;
-                            break;
-                        case 'hleft':
-                            factor = cx > 1 ? (1 - (px / (cx - 1))) : 0;
-                            break;
-                        case 'mirrorv':
-                            if (cy > 1) {
-                                const mid = (cy - 1) / 2;
-                                factor = Math.abs(py - mid) / mid;
-                            } else factor = 0;
-                            break;
-                        case 'mirrorv_inv':
-                            if (cy > 1) {
-                                const mid = (cy - 1) / 2;
-                                factor = 1 - (Math.abs(py - mid) / mid);
-                            } else factor = 0;
-                            break;
-                        case 'mirrorh':
-                            if (cx > 1) {
-                                const mid = (cx - 1) / 2;
-                                factor = Math.abs(px - mid) / mid;
-                            } else factor = 0;
-                            break;
-                        case 'mirrorh_inv':
-                            if (cx > 1) {
-                                const mid = (cx - 1) / 2;
-                                factor = 1 - (Math.abs(px - mid) / mid);
-                            } else factor = 0;
-                            break;
-                    }
-                    
-                    const curvedFactor = Math.pow(factor, 0.9);
-                    newZBuffer[i] = Math.max(zMin, Math.min(zMax, Math.floor(zMin + curvedFactor * zRange)));
+                    newZBuffer[i] = da_evalExtraZByte(mode, px, py, cx, cy, zMin, zMax, relOffX, bw, bh);
                 }
             }
-            // Update tile with new synchronized Z-Data
-            t.extraZData = newZBuffer;
-            t._extraZ_cx = cx;
-            t._extraZ_cy = cy;
-            
-            // Recompute bounds if function is available globally
-            if (window.recomputeTileStateBounds) window.recomputeTileStateBounds(t);
+            if (!tile.zData || tile.zData.length !== bw * bh) {
+                tile.zData = new Uint8Array(bw * bh).fill(0);
+            }
+            tile.extraZData = newZBuffer;
+            tile._extraZ_cx = cx;
+            tile._extraZ_cy = cy;
+            tile.tileHeader.has_z_data = 1;
+            tile.tileHeader.flags = (tile.tileHeader.flags || 0) | 0x02;
+            tile._v = (tile._v || 0) + 1;
+
+            if (window.recomputeTileStateBounds) window.recomputeTileStateBounds(tile);
 
             updatedIndices.push(idx);
         }
@@ -8201,6 +8228,13 @@ export function generateZDataForSelectedTiles(mode = 'vdown') {
         pushHistory(updatedIndices);
         renderCanvas();
         updateTilesList();
-        updateMismatchNotification(); // Re-evaluate mismatch state: sizes now match, clear the red alert
+        updateMismatchNotification();
     }
 }
+window.generateZDataForSelectedTiles = generateZDataForSelectedTiles;
+window.renderCanvas = renderCanvas;
+window.updateTilesList = updateTilesList;
+window.updateTileProperties = updateTileProperties;
+window.showPasteNotification = showPasteNotification;
+window.pushHistory = pushHistory;
+window.recomputeWorldBoundsFromState = recomputeWorldBoundsFromState;

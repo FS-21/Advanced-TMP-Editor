@@ -39,14 +39,9 @@ export class TmpTsFile {
 
     static computeCellZRow(row, cy, isHalf = false) {
         if (cy <= 2) return 1;
-        if (cy <= 32) {
-            const full = Math.max(0, Math.min(31, cy - 1 - row));
-            return isHalf ? Math.min(full, Math.floor(cy / 2)) : full;
-        }
-        const lastRow = Math.max(1, cy - 2);
-        const frac = Math.max(0, Math.min(1, (lastRow - row) / lastRow));
-        const full = Math.round(31 * frac);
-        return isHalf ? Math.min(full, 16) : full;
+        const maxZ = Math.min(254, Math.max(0, cy - 1));
+        const full = Math.max(0, maxZ - row);
+        return isHalf ? Math.min(full, Math.min(254, Math.floor(cy / 2))) : full;
     }
 
     static generateCellZRect(cx, cy, isHalf = false) {
@@ -88,21 +83,20 @@ export class TmpTsFile {
         const data = img.data;
         for (let i = 0; i < data.length; i += 4) data[i + 3] = 255;
         const lastRow = Math.max(1, ph - 2);
+        const maxCellZ = Math.min(254, Math.max(1, safeCy - 1));
         for (let row = 0; row < ph; row++) {
             const ry = row < halfH ? row : (ph - 2 - row);
             if (ry < 0) continue;
             const xOff = halfW - (ry + 1) * 2;
             const rowW = (ry + 1) * 4;
             let zVal;
-            if (safeCy <= 32) {
+            if (safeCy <= 2) {
+                zVal = 1;
+            } else {
                 const mappedRow = Math.round((row * Math.max(1, safeCy - 2)) / lastRow);
                 zVal = TmpTsFile.computeCellZRow(mappedRow, safeCy, isHalf);
-            } else {
-                const frac = Math.max(0, Math.min(1, (lastRow - row) / lastRow));
-                const full = Math.round(31 * frac);
-                zVal = isHalf ? Math.min(full, 16) : full;
             }
-            const gray = Math.round((zVal * 255) / 31);
+            const gray = Math.round((zVal * 255) / maxCellZ);
             for (let j = 0; j < rowW; j++) {
                 const px = xOff + j;
                 if (px < 0 || px >= pw) continue;

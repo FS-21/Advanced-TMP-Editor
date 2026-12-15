@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const APP_VERSION = 'v2.1.5';</script>
+    <script>const APP_VERSION = 'v2.2.0';</script>
     <script>
         window.CnCReloadedMode = (localStorage.getItem('ate_pref_show_cncreloaded') !== '0');
         document.addEventListener("DOMContentLoaded", () => {
@@ -854,7 +854,19 @@
                                         <rect width="14" height="14" fill="url(#gz-mirhinv)" />
                                     </svg><span data-i18n="menu_genz_mirrorhinv">Horizontal Mirror (Valley) ⇄</span>
                                 </div>
+                                <div class="menu-divider"></div>
+                                <div id="menuGenZ_CanonicalFace" class="menu-action"
+                                    data-i18n-tooltip="tt_genz_canonical_face">
+                                    <span class="menu-icon icon-zdata"
+                                        style="font-size:10px;font-weight:bold;color:#00ffaa !important;display:inline-flex;align-items:center;justify-content:center;filter:none !important;">Z</span><span
+                                        data-i18n="opt_genz_canonical_face">Canonical Vertical Face (H/2..H-1)</span>
+                                </div>
                             </div>
+                        </div>
+                        <div id="menuOpenZDataGenerator" class="menu-action" data-i18n-tooltip="tt_zgen_open">
+                            <span class="menu-icon icon-zdata"
+                                style="font-size:11px;font-weight:bold;color:#00ffaa !important;display:inline-flex;align-items:center;justify-content:center;filter:none !important;">Z</span><span
+                                data-i18n="menu_zgen_open">Z-Data Generator...</span>
                         </div>
                         <div class="menu-divider"></div>
 
@@ -919,6 +931,20 @@
                                     data-i18n-tooltip="tt_opt_copy_z_canvas">
                                     <span data-i18n="menu_copy_full_canvas">Whole Canvas</span><span
                                         class="shortcut">Shift+8</span>
+                                </div>
+                                <div class="menu-divider"></div>
+                                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                                <div id="menuCopyZRawMerged" class="menu-action" data-i18n-tooltip="tt_opt_copy_z_merged">
+                                    <span data-i18n="opt_copy_z_merged">Cell & Extra Data Merged</span>
+                                </div>
+                                <div id="menuCopyZRawCell" class="menu-action" data-i18n-tooltip="tt_opt_copy_z_cell">
+                                    <span data-i18n="opt_copy_z_cell">Only Cell</span>
+                                </div>
+                                <div id="menuCopyZRawExtra" class="menu-action" data-i18n-tooltip="tt_opt_copy_z_extra">
+                                    <span data-i18n="menu_only_extra">Only Extra Data</span>
+                                </div>
+                                <div id="menuCopyZRawFullCanvas" class="menu-action" data-i18n-tooltip="tt_opt_copy_z_canvas">
+                                    <span data-i18n="menu_copy_full_canvas">Whole Canvas</span>
                                 </div>
                                 <div class="menu-divider"></div>
                                 <div class="pal-menu-section-label header-placeholder"
@@ -996,6 +1022,20 @@
                                     data-i18n-tooltip="tt_opt_paste_z_canvas">
                                     <span data-i18n="menu_paste_full_canvas">Whole Canvas</span><span
                                         class="shortcut">Alt+8</span>
+                                </div>
+                                <div class="menu-divider"></div>
+                                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                                <div id="menuPasteZRawMerged" class="menu-action" data-i18n-tooltip="tt_opt_paste_full">
+                                    <span data-i18n="opt_paste_z_merged">Cell & Extra Data Merged</span>
+                                </div>
+                                <div id="menuPasteZRawCell" class="menu-action" data-i18n-tooltip="tt_opt_paste_cell">
+                                    <span data-i18n="opt_paste_z_cell">Only Cell</span>
+                                </div>
+                                <div id="menuPasteZRawExtra" class="menu-action" data-i18n-tooltip="tt_opt_paste_extra">
+                                    <span data-i18n="menu_only_extra">Only Extra Data</span>
+                                </div>
+                                <div id="menuPasteZRawFullCanvas" class="menu-action" data-i18n-tooltip="tt_opt_paste_z_canvas">
+                                    <span data-i18n="menu_paste_full_canvas">Whole Canvas</span>
                                 </div>
                             </div>
                         </div>
@@ -1077,6 +1117,20 @@
                                     data-i18n-tooltip="tt_opt_load_z_total">
                                     <span data-i18n="menu_copy_full_canvas">Whole Canvas</span>
                                 </div>
+                                <div class="menu-divider"></div>
+                                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                                <div id="menuLoadZRawMerged" class="menu-action" data-i18n-tooltip="tt_opt_load_z_merged">
+                                    <span data-i18n="opt_load_z_merged">Cell & Extra Data Merged</span>
+                                </div>
+                                <div id="menuLoadZRawCell" class="menu-action" data-i18n-tooltip="tt_opt_load_z_cell">
+                                    <span data-i18n="opt_load_z_cell">Only Cell</span>
+                                </div>
+                                <div id="menuLoadZRawExtra" class="menu-action" data-i18n-tooltip="tt_opt_load_z_extra">
+                                    <span data-i18n="menu_only_extra">Only Extra Data</span>
+                                </div>
+                                <div id="menuLoadZRawFullCanvas" class="menu-action" data-i18n-tooltip="tt_opt_load_z_total">
+                                    <span data-i18n="menu_copy_full_canvas">Whole Canvas</span>
+                                </div>
                             </div>
                         </div>
 
@@ -1119,6 +1173,20 @@
                                 </div>
                                 <div id="menuSaveZFullCanvas" class="menu-action"
                                     data-i18n-tooltip="tt_opt_save_z_total">
+                                    <span data-i18n="menu_copy_full_canvas">Whole Canvas</span>
+                                </div>
+                                <div class="menu-divider"></div>
+                                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                                <div id="menuSaveZRawMerged" class="menu-action" data-i18n-tooltip="tt_opt_save_z_merged">
+                                    <span data-i18n="opt_save_z_merged">Cell & Extra Data Merged</span>
+                                </div>
+                                <div id="menuSaveZRawCell" class="menu-action" data-i18n-tooltip="tt_opt_save_z_cell">
+                                    <span data-i18n="opt_save_z_cell">Only Cell</span>
+                                </div>
+                                <div id="menuSaveZRawExtra" class="menu-action" data-i18n-tooltip="tt_opt_save_z_extra">
+                                    <span data-i18n="menu_only_extra">Only Extra Data</span>
+                                </div>
+                                <div id="menuSaveZRawFullCanvas" class="menu-action" data-i18n-tooltip="tt_opt_save_z_total">
                                     <span data-i18n="menu_copy_full_canvas">Whole Canvas</span>
                                 </div>
                             </div>
@@ -1317,6 +1385,18 @@
                                     <span data-i18n="menu_mode_zdata">Z-Data View</span>
                                     <span id="chkMenuModeZData" class="menu-checkbox"></span>
                                 </div>
+                                <div id="menuModeDepthAudit" class="menu-action" data-i18n-tooltip="tt_mode_depth_audit">
+                                    <span class="menu-icon"
+                                        style="font-size:10px;font-weight:bold;color:#38bdf8 !important;display:inline-flex;align-items:center;justify-content:center;filter:none !important;">DA</span>
+                                    <span data-i18n="menu_mode_depth_audit">Depth Audit</span>
+                                    <span id="chkMenuModeDepthAudit" class="menu-checkbox"></span>
+                                </div>
+                                <div id="menuModeRealZData" class="menu-action" data-i18n-tooltip="tt_mode_real_zdata">
+                                    <span class="menu-icon"
+                                        style="font-size:10px;font-weight:bold;color:#00ffaa !important;display:inline-flex;align-items:center;justify-content:center;filter:none !important;">RZ</span>
+                                    <span data-i18n="menu_mode_real_zdata">Real Z-Data Test</span>
+                                    <span id="chkMenuModeRealZData" class="menu-checkbox"></span>
+                                </div>
                                 <div id="menuModePlaceholders" class="menu-action"
                                     data-i18n-tooltip="tt_mode_placeholders">
                                     <span class="menu-icon"
@@ -1404,6 +1484,16 @@
                     disabled>
                     <span class="toolbar-icon icon-tile-table"></span>
                 </button>
+
+                <div class="toolbar-sep"></div>
+
+                <select id="selVisualMode" class="input-dark da-mode-select" data-i18n-tooltip="tt_visual_mode" disabled>
+                    <option value="normal" data-i18n="opt_vmode_normal">Normal — Textured terrain</option>
+                    <option value="zdata" data-i18n="opt_vmode_zdata">Z-Data — Classic 0–31 depth</option>
+                    <option value="depth_audit" data-i18n="opt_vmode_depth_audit">Depth Audit — 0–255 map &amp; anomalies</option>
+                    <option value="real_zdata" data-i18n="opt_vmode_real_zdata">Real Z-Data Test — Live sprite occlusion</option>
+                    <option value="placeholders" data-i18n="opt_vmode_placeholders">Placeholders — Tile outlines</option>
+                </select>
             </div> <!-- End of topBarControls -->
 
             <div style="flex:1"></div>
@@ -1527,11 +1617,80 @@
                                 onclick="this.parentElement.classList.remove('active')">&times;</button>
                         </div>
 
+                        <!-- Depth Audit Contextual Bar -->
+                        <div id="depthAuditBar" class="da-audit-bar" hidden>
+                            <div class="da-audit-row">
+                                <div class="da-seg" role="group">
+                                    <button type="button" class="da-seg-btn is-active" data-da-sub="true_depth" data-i18n="audit_sub_depth">True Depth</button>
+                                    <button type="button" class="da-seg-btn" data-da-sub="overlay_check" data-i18n="audit_sub_overlay">Overlays / Stripes</button>
+                                    <button type="button" class="da-seg-btn" data-da-sub="seams" data-i18n="audit_sub_seams">Seams &amp; Masks</button>
+                                </div>
+                                <select id="daScaleSel" class="input-dark da-sel">
+                                    <option value="cell" data-i18n="audit_scale_cell">Cell (0..H-1)</option>
+                                    <option value="auto" data-i18n="audit_scale_auto">Auto (min..max)</option>
+                                    <option value="literal" data-i18n="audit_scale_literal">Literal (0..255)</option>
+                                    <option value="heat" data-i18n="audit_scale_heat">Heatmap</option>
+                                </select>
+                                <select id="daRefSel" class="input-dark da-sel" hidden>
+                                    <option value="flat" data-i18n="audit_ref_flat">Ref: Flat (H-1-Y)</option>
+                                    <option value="capped" data-i18n="audit_ref_capped">Ref: Capped (H/2)</option>
+                                </select>
+                                <button type="button" id="daOpenZGenBtn" class="da-tool-btn" data-i18n="zgen_title" data-i18n-tooltip="tt_zgen_open">Z-Data Generator</button>
+                                <div id="depthAuditChips" class="da-chips"></div>
+                            </div>
+                            <div id="depthAuditReadout" class="da-readout">
+                                <span class="da-hint" data-i18n="audit_hover_hint">Hover canvas to inspect per-pixel depth diagnostics</span>
+                            </div>
+                        </div>
+
+                        <!-- Real Z-Data Test Contextual Bar -->
+                        <div id="realZTestBar" class="da-ztest-bar" hidden>
+                            <label class="da-ztest-field">
+                                <span data-i18n="ztest_sprite">Sprite</span>
+                                <select id="rzSpriteSel" class="input-dark da-sel">
+                                    <option value="infantry" data-i18n="ztest_sprite_infantry">Infantry</option>
+                                    <option value="vehicle" data-i18n="ztest_sprite_vehicle">Vehicle</option>
+                                    <option value="pillar" data-i18n="ztest_sprite_pillar">Tall Pillar</option>
+                                    <option value="overlay" data-i18n="ztest_sprite_overlay">Ground Overlay (Tiberium)</option>
+                                </select>
+                            </label>
+                            <label class="da-ztest-field">
+                                <span data-i18n="ztest_bg">Background</span>
+                                <select id="rzBgSel" class="input-dark da-sel">
+                                    <option value="normal" data-i18n="ztest_bg_normal">Normal</option>
+                                    <option value="zbuffer" data-i18n="ztest_bg_zbuffer">Composite Z-Buffer</option>
+                                </select>
+                            </label>
+                            <label class="da-ztest-check">
+                                <input type="checkbox" id="rzAutoHeight" checked>
+                                <span data-i18n="ztest_auto_height">Auto height</span>
+                            </label>
+                            <label class="da-ztest-field">
+                                <span data-i18n="ztest_height">Height</span>
+                                <input type="number" id="rzHeightIn" class="input-dark da-num" min="0" max="15" step="1" value="0">
+                            </label>
+                            <label class="da-ztest-field">
+                                <span data-i18n="ztest_adjust">Z Adjust</span>
+                                <input type="number" id="rzAdjustIn" class="input-dark da-num" min="-64" max="64" step="1" value="0">
+                            </label>
+                            <label class="da-ztest-field">
+                                <span data-i18n="ztest_gradient">Gradient</span>
+                                <select id="rzGradSel" class="input-dark da-sel">
+                                    <option value="deg90" data-i18n="ztest_grad_90">Vertical (90°)</option>
+                                    <option value="deg45" data-i18n="ztest_grad_45">Angled (45°)</option>
+                                    <option value="ground" data-i18n="ztest_grad_0">Ground (0°)</option>
+                                </select>
+                            </label>
+                            <span id="rzStatusChip" class="da-ztest-status"></span>
+                        </div>
+
                         <div id="canvasScrollArea"
                             style="flex:1; overflow:auto; position:relative; padding:20px; display:flex;">
                             <div id="canvasWrapper" class="canvas-wrapper" style="margin: auto; position: relative;">
                                 <div id="pixelGridOverlay" class="pixel-grid-overlay"></div>
                                 <canvas id="mainCanvas"></canvas>
+                                <canvas id="zpreviewOverlayCanvas" class="da-zpreview-overlay" hidden></canvas>
+                                <canvas id="ztestOverlayCanvas" class="da-ztest-overlay" hidden></canvas>
                                 <canvas id="overlayCanvas"></canvas>
                             </div>
                         </div>
@@ -2207,7 +2366,17 @@
                         height="14" style="margin-right:8px;border:1px solid #555;border-radius:2px;flex-shrink:0;">
                         <rect width="14" height="14" fill="url(#gzc-mirhinv)" />
                     </svg><span data-i18n="menu_genz_mirrorhinv">Horizontal Mirror (Valley) ⇄</span></div>
+                <div class="cm-divider"></div>
+                <div id="cmGenZ_CanonicalFace" class="cm-item" data-i18n-tooltip="tt_genz_canonical_face"><span
+                        class="menu-icon icon-zdata"
+                        style="font-size:10px;font-weight:bold;color:#00ffaa !important;display:inline-flex;align-items:center;justify-content:center;filter:none !important;">Z</span><span
+                        data-i18n="opt_genz_canonical_face">Canonical Vertical Face (H/2..H-1)</span></div>
             </div>
+        </div>
+        <div id="cmOpenZDataGenerator" class="cm-item" data-i18n-tooltip="tt_zgen_open">
+            <span class="cm-label"><span class="menu-icon icon-zdata"
+                    style="font-size:11px;font-weight:bold;color:#00ffaa !important;display:inline-flex;align-items:center;justify-content:center;filter:none !important;">Z</span><span
+                    data-i18n="menu_zgen_open">Z-Data Generator...</span></span>
         </div>
         <div class="cm-divider"></div>
         <div id="cmCut" class="cm-item" data-i18n-tooltip="tt_menu_cut">
@@ -2253,6 +2422,16 @@
                 <div id="cmCopyZFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_copy_z_canvas"><span
                         data-i18n="menu_copy_full_canvas">Whole
                         Canvas</span><span class="cm-shortcut">Shift+8</span></div>
+                <div class="cm-divider"></div>
+                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                <div id="cmCopyZRawMerged" class="cm-item" data-i18n-tooltip="tt_opt_copy_z_merged"><span
+                        data-i18n="opt_copy_z_merged">Cell &amp; Extra Data Merged</span></div>
+                <div id="cmCopyZRawCell" class="cm-item" data-i18n-tooltip="tt_opt_copy_z_cell"><span
+                        data-i18n="opt_copy_z_cell">Only Cell</span></div>
+                <div id="cmCopyZRawExtra" class="cm-item" data-i18n-tooltip="tt_opt_copy_z_extra"><span
+                        data-i18n="menu_only_extra">Only Extra Data</span></div>
+                <div id="cmCopyZRawFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_copy_z_canvas"><span
+                        data-i18n="menu_copy_full_canvas">Whole Canvas</span></div>
                 <div class="cm-divider"></div>
                 <div class="pal-menu-section-label header-placeholder" data-i18n="lbl_section_placeholder">DATA
                     PLACEHOLDER</div>
@@ -2305,6 +2484,16 @@
                 <div id="cmPasteZFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_paste_z_canvas"><span
                         data-i18n="menu_paste_full_canvas">Whole
                         Canvas</span><span class="cm-shortcut">Alt+8</span></div>
+                <div class="cm-divider"></div>
+                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                <div id="cmPasteZRawMerged" class="cm-item" data-i18n-tooltip="tt_opt_paste_full"><span
+                        data-i18n="opt_paste_z_merged">Cell &amp; Extra Data Merged</span></div>
+                <div id="cmPasteZRawCell" class="cm-item" data-i18n-tooltip="tt_opt_paste_cell"><span
+                        data-i18n="opt_paste_z_cell">Only Cell</span></div>
+                <div id="cmPasteZRawExtra" class="cm-item" data-i18n-tooltip="tt_opt_paste_extra"><span
+                        data-i18n="menu_only_extra">Only Extra Data</span></div>
+                <div id="cmPasteZRawFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_paste_z_canvas"><span
+                        data-i18n="menu_paste_full_canvas">Whole Canvas</span></div>
             </div>
         </div>
         <div class="cm-item cm-has-submenu" data-i18n-tooltip="tt_menu_paste_into_sub">
@@ -2361,6 +2550,16 @@
                 <div id="cmLoadZFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_load_z_total"><span
                         data-i18n="menu_copy_full_canvas">Whole Canvas</span>
                 </div>
+                <div class="cm-divider"></div>
+                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                <div id="cmLoadZRawMerged" class="cm-item" data-i18n-tooltip="tt_opt_load_z_merged"><span
+                        data-i18n="opt_load_z_merged">Cell &amp; Extra Data Merged</span></div>
+                <div id="cmLoadZRawCell" class="cm-item" data-i18n-tooltip="tt_opt_load_z_cell"><span
+                        data-i18n="opt_load_z_cell">Only Cell</span></div>
+                <div id="cmLoadZRawExtra" class="cm-item" data-i18n-tooltip="tt_opt_load_z_extra"><span
+                        data-i18n="menu_only_extra">Only Extra Data</span></div>
+                <div id="cmLoadZRawFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_load_z_total"><span
+                        data-i18n="menu_copy_full_canvas">Whole Canvas</span></div>
             </div>
         </div>
         <div class="cm-item cm-has-submenu" data-i18n-tooltip="tt_menu_save_to">
@@ -2392,6 +2591,16 @@
                 <div id="cmSaveZFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_save_z_total"><span
                         data-i18n="menu_copy_full_canvas">Whole Canvas</span>
                 </div>
+                <div class="cm-divider"></div>
+                <div class="pal-menu-section-label header-zdata" data-i18n="lbl_section_zdata_raw">Z-DATA (LITERAL 0–255)</div>
+                <div id="cmSaveZRawMerged" class="cm-item" data-i18n-tooltip="tt_opt_save_z_merged"><span
+                        data-i18n="opt_save_z_merged">Cell &amp; Extra Data Merged</span></div>
+                <div id="cmSaveZRawCell" class="cm-item" data-i18n-tooltip="tt_opt_save_z_cell"><span
+                        data-i18n="opt_save_z_cell">Only Cell</span></div>
+                <div id="cmSaveZRawExtra" class="cm-item" data-i18n-tooltip="tt_opt_save_z_extra"><span
+                        data-i18n="menu_only_extra">Only Extra Data</span></div>
+                <div id="cmSaveZRawFullCanvas" class="cm-item" data-i18n-tooltip="tt_opt_save_z_total"><span
+                        data-i18n="menu_copy_full_canvas">Whole Canvas</span></div>
             </div>
         </div>
         <div class="cm-divider"></div>
@@ -2651,7 +2860,7 @@
                     <h3 style="color: var(--accent); margin: 0; font-size: 16px; letter-spacing: 1px; font-family: monospace;" data-i18n="dlg_about_title">
                         ABOUT ADVANCED TMP EDITOR
                     </h3>
-                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.1.5</span>
+                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.2.0</span>
                 </div>
                 <div style="font-size: 12px; color: #a0aec0; margin-top: 4px; font-family: monospace;" data-i18n="lbl_about_subtitle">
                     Advanced TMP Tile Set Editor for Tiberian Sun &amp; Red Alert 2

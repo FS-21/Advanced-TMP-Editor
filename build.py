@@ -44,6 +44,7 @@ JS_ORDER = [
     'history.js',
     'utils.js',
     'predefined_zdata.js',
+    'depth_audit.js',
     'ui.js',
     'tools.js',
     'import_tmp.js',

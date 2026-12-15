@@ -45,6 +45,10 @@ import {
     hk_initHotkeys, hk_syncMenuShortcuts, hk_matchEvent, hk_getBinding,
     hk_isRecording, hk_isTextInput, hk_hasOpenModal, hk_renderPreferencesUI
 } from './hotkeys.js';
+import {
+    da_initBindings, da_syncBarUi, da_syncRealZBarUi, da_updateHover, da_clearHover,
+    da_handleRealZHover, da_handleRealZLeave, da_handleRealZClick, da_notifyGeneratorRefresh
+} from './depth_audit.js';
 
 // Toggle UI visibility based on whether project is loaded
 function updateUIState() {
@@ -72,6 +76,10 @@ function updateUIState() {
     if (toolProperties) toolProperties.style.display = 'none';
     if (headerToolProperties) headerToolProperties.style.display = 'none';
     if (elements.btnToggleTileTable) elements.btnToggleTileTable.disabled = !hasProject;
+    if (elements.selVisualMode) {
+        elements.selVisualMode.disabled = !hasProject;
+        elements.selVisualMode.value = state.visualMode || 'normal';
+    }
 
     // Update menu state (enabled/disabled actions)
     updateMenuState(hasProject);
@@ -112,10 +120,22 @@ function init() {
             updateTilesList();
             renderPalette();
             updateUIState();
+            da_syncBarUi();
+            da_syncRealZBarUi();
+            da_notifyGeneratorRefresh();
             if (typeof refreshPalettesMenuDynamic === 'function') refreshPalettesMenuDynamic();
             if (typeof hk_syncMenuShortcuts === 'function') hk_syncMenuShortcuts();
             if (typeof hk_renderPreferencesUI === 'function') hk_renderPreferencesUI();
         });
+        da_initBindings();
+        if (elements.selVisualMode) {
+            elements.selVisualMode.onchange = () => {
+                state.visualMode = elements.selVisualMode.value || 'normal';
+                syncMenuToggles();
+                renderCanvas();
+                updateTilesList();
+            };
+        }
 
         // Initialize Circular Dependencies Hooks
         initHistoryHooks(
@@ -723,6 +743,10 @@ function setupEventListeners() {
         const { x, y } = getPos(e);
         e.preventDefault(); // Prevent text selection/native dragging
 
+        if (state.visualMode === 'real_zdata' && da_handleRealZClick(x, y)) {
+            return;
+        }
+
         if (state.moveMode && state.tileSelection.size > 0) {
             const hitIdx = pickTileIndexAt(x, y);
             if (hitIdx !== -1 && state.tileSelection.has(hitIdx)) {
@@ -837,6 +861,8 @@ function setupEventListeners() {
 
         if (!isOverWorkspace || isOverUI) {
             if (elements.coordsDisplay) elements.coordsDisplay.innerText = "";
+            da_clearHover();
+            da_handleRealZLeave();
             const tooltip = document.getElementById('uiTooltip');
             // Hide specific Game Grid tooltip if visible
             if (tooltip && tooltip.classList.contains('active')) {
@@ -869,6 +895,11 @@ function setupEventListeners() {
         }
         state.currentX = x;
         state.currentY = y;
+        if (state.visualMode === 'depth_audit') {
+            da_updateHover(x, y);
+        } else if (state.visualMode === 'real_zdata') {
+            da_handleRealZHover(x, y);
+        }
 
         const tooltip = document.getElementById('uiTooltip');
         
@@ -1004,6 +1035,8 @@ function setupEventListeners() {
             }
             // Clear pixel coordinates when leaving the canvas area
             if (elements.coordsDisplay) elements.coordsDisplay.innerText = '';
+            da_clearHover();
+            da_handleRealZLeave();
             document.querySelectorAll('.pal-cell').forEach(cell => cell.classList.remove('picker-highlight'));
         });
     }

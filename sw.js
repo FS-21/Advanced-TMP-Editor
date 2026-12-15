@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tmp-editor-20261214_230312';
+const CACHE_NAME = 'tmp-editor-20261215_140048';
 const ASSETS = [
     './',
     './advanced_tmp_editor.html',

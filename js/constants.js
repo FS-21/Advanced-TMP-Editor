@@ -107,10 +107,15 @@ export const elements = {
     get menuGridShowDark() { return document.getElementById('menuGridShowDark'); },
     get menuModeNormal() { return document.getElementById('menuModeNormal'); },
     get menuModeZData() { return document.getElementById('menuModeZData'); },
+    get menuModeDepthAudit() { return document.getElementById('menuModeDepthAudit'); },
+    get menuModeRealZData() { return document.getElementById('menuModeRealZData'); },
     get menuModePlaceholders() { return document.getElementById('menuModePlaceholders'); },
     get chkMenuModeNormal() { return document.getElementById('chkMenuModeNormal'); },
     get chkMenuModeZData() { return document.getElementById('chkMenuModeZData'); },
+    get chkMenuModeDepthAudit() { return document.getElementById('chkMenuModeDepthAudit'); },
+    get chkMenuModeRealZData() { return document.getElementById('chkMenuModeRealZData'); },
     get chkMenuModePlaceholders() { return document.getElementById('chkMenuModePlaceholders'); },
+    get selVisualMode() { return document.getElementById('selVisualMode'); },
     get pixelGridOverlay() { return document.getElementById('pixelGridOverlay'); },
 
     // Confirm Dialog

@@ -62,7 +62,7 @@ export class Tab {
         this.flatCells = false;
         this.showGameGrid = false;
         this.showTileTable = false;
-        this.visualMode = 'normal'; // 'normal', 'zdata', 'placeholders'
+        this.visualMode = 'normal'; // 'normal', 'zdata', 'depth_audit', 'real_zdata', 'placeholders'
         this.moveMode = false;
         this.gameType = initialState ? initialState.gameType : 'ra2';
         this.overlappingTiles = new Set();

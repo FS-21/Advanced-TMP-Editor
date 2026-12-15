@@ -26,6 +26,7 @@ import { createNewTab } from './tabs.js';
 import { PREDEFINED_ZDATA } from './predefined_zdata.js';
 import { isNativeApp, nativeReadFile, nativeGetFileModifiedTime, nativeOpenFileDialog } from './native_bridge.js';
 import { hk_setupPreferencesUI, hk_renderPreferencesUI, hk_stopRecording } from './hotkeys.js';
+import { da_openZDataGenerator } from './depth_audit.js';
 
 
 
@@ -85,6 +86,10 @@ export function updateMenuState(hasProject) {
         'menuLoadZCell': hasProject,
         'menuLoadZExtra': hasProject,
         'menuLoadZFullCanvas': hasProject,
+        'menuLoadZRawMerged': hasProject,
+        'menuLoadZRawCell': hasProject,
+        'menuLoadZRawExtra': hasProject,
+        'menuLoadZRawFullCanvas': hasProject,
     };
 
     // Advanced Copy items (Available if project exists for Whole Canvas mode)
@@ -92,22 +97,26 @@ export function updateMenuState(hasProject) {
     const copyIds = [
         'menuCopyFull', 'menuCopyOnlyCell', 'menuCopyOnlyExtra', 
         'menuCopyImgMerged', 'menuCopyImgCell', 'menuCopyImgExtra',
-        'menuCopyZMerged', 'menuCopyZCell', 'menuCopyZExtra'
+        'menuCopyZMerged', 'menuCopyZCell', 'menuCopyZExtra',
+        'menuCopyZRawMerged', 'menuCopyZRawCell', 'menuCopyZRawExtra'
     ];
     copyIds.forEach(id => { editActions[id] = hasTileSelection; });
     // Whole Canvas copy is always available if project is loaded
     editActions['menuCopyImgFullCanvas'] = hasProject;
     editActions['menuCopyZFullCanvas'] = hasProject;
+    editActions['menuCopyZRawFullCanvas'] = hasProject;
 
     // Save to... items
     editActions['menuSaveToSub'] = hasProject;
     const saveIds = [
         'menuSaveImgMerged', 'menuSaveImgCell', 'menuSaveImgExtra',
-        'menuSaveZMerged', 'menuSaveZCell', 'menuSaveZExtra'
+        'menuSaveZMerged', 'menuSaveZCell', 'menuSaveZExtra',
+        'menuSaveZRawMerged', 'menuSaveZRawCell', 'menuSaveZRawExtra'
     ];
     saveIds.forEach(id => { editActions[id] = hasTileSelection; });
     editActions['menuSaveImgFullCanvas'] = hasProject;
     editActions['menuSaveZFullCanvas'] = hasProject;
+    editActions['menuSaveZRawFullCanvas'] = hasProject;
 
     const hasData = state.internalClipboard?.type === 'tiles' || localStorage.getItem('tmp_tile_clipboard');
     // Assume system image might be available to allow menu interaction (browser blocked polling)
@@ -121,11 +130,13 @@ export function updateMenuState(hasProject) {
     // Whole Canvas paste items
     editActions['menuPasteImgFullCanvas'] = hasProject && hasImage;
     editActions['menuPasteZFullCanvas'] = hasProject && hasImage;
+    editActions['menuPasteZRawFullCanvas'] = hasProject && hasImage;
     
     // Image items
     const pasteImgIds = [
         'menuPasteImgMerged', 'menuPasteImgCell', 'menuPasteImgExtra',
-        'menuPasteZMerged', 'menuPasteZCell', 'menuPasteZExtra'
+        'menuPasteZMerged', 'menuPasteZCell', 'menuPasteZExtra',
+        'menuPasteZRawMerged', 'menuPasteZRawCell', 'menuPasteZRawExtra'
     ];
     pasteImgIds.forEach(id => { editActions[id] = hasProject && hasImage; });
 
@@ -153,13 +164,17 @@ export function updateMenuState(hasProject) {
     const hasGenZ = hasProject && canGenerateZ;
     editActions['menuPredefinedZDataSub'] = hasProject && hasTileSelection;
     editActions['cmItemPredefinedZ'] = hasProject && hasTileSelection;
+    editActions['menuOpenZDataGenerator'] = hasProject && hasTileSelection;
+    editActions['cmOpenZDataGenerator'] = hasProject && hasTileSelection;
     editActions['menuGenerateZDataSub'] = hasGenZ;
     editActions['cmItemGenZ'] = hasGenZ;
     const finalGenZIds = [
         'menuGenZ_VDown', 'menuGenZ_VUp', 'menuGenZ_HRight', 'menuGenZ_HLeft',
         'menuGenZ_MirrorV', 'menuGenZ_MirrorVInv', 'menuGenZ_MirrorH', 'menuGenZ_MirrorHInv',
+        'menuGenZ_CanonicalFace',
         'cmGenZ_VDown', 'cmGenZ_VUp', 'cmGenZ_HRight', 'cmGenZ_HLeft',
-        'cmGenZ_MirrorV', 'cmGenZ_MirrorVInv', 'cmGenZ_MirrorH', 'cmGenZ_MirrorHInv'
+        'cmGenZ_MirrorV', 'cmGenZ_MirrorVInv', 'cmGenZ_MirrorH', 'cmGenZ_MirrorHInv',
+        'cmGenZ_CanonicalFace'
     ];
     finalGenZIds.forEach(id => { editActions[id] = hasGenZ; });
     
@@ -210,7 +225,7 @@ export function updateMenuState(hasProject) {
 
     const controls = [
         'btnUndo', 'btnRedo', 'btnToggleGrid', 'btnToggleBg',
-        'selIsoGrid', 'cbUseShadows', 'cbShowShadowOverlay'
+        'selIsoGrid', 'selVisualMode', 'cbUseShadows', 'cbShowShadowOverlay'
     ];
     controls.forEach(id => {
         const el = document.getElementById(id);
@@ -261,6 +276,8 @@ export function syncMenuToggles() {
         'menuToggleTileTable': !!state.showTileTable,
         'menuModeNormal': state.visualMode === 'normal',
         'menuModeZData': state.visualMode === 'zdata',
+        'menuModeDepthAudit': state.visualMode === 'depth_audit',
+        'menuModeRealZData': state.visualMode === 'real_zdata',
         'menuModePlaceholders': state.visualMode === 'placeholders'
     };
 
@@ -274,7 +291,12 @@ export function syncMenuToggles() {
 
     if (elements.chkMenuModeNormal) elements.chkMenuModeNormal.classList.toggle('checked', state.visualMode === 'normal');
     if (elements.chkMenuModeZData) elements.chkMenuModeZData.classList.toggle('checked', state.visualMode === 'zdata');
+    if (elements.chkMenuModeDepthAudit) elements.chkMenuModeDepthAudit.classList.toggle('checked', state.visualMode === 'depth_audit');
+    if (elements.chkMenuModeRealZData) elements.chkMenuModeRealZData.classList.toggle('checked', state.visualMode === 'real_zdata');
     if (elements.chkMenuModePlaceholders) elements.chkMenuModePlaceholders.classList.toggle('checked', state.visualMode === 'placeholders');
+    if (elements.selVisualMode && elements.selVisualMode.value !== state.visualMode) {
+        elements.selVisualMode.value = state.visualMode || 'normal';
+    }
 
     if (elements.btnToggleGrid) {
         elements.btnToggleGrid.classList.toggle('active', !!state.showGrid);
@@ -648,6 +670,10 @@ function setupEditMenu() {
         'menuCopyPlaceCell': () => copySelectedTiles('place_cell'),
         'menuCopyPlaceExtra': () => copySelectedTiles('place_extra'),
         'menuCopyPlaceCanvas': () => copySelectedTiles('place_total'),
+        'menuCopyZRawMerged': () => copySelectedTiles('zraw_merged'),
+        'menuCopyZRawCell': () => copySelectedTiles('zraw_cell'),
+        'menuCopyZRawExtra': () => copySelectedTiles('zraw_extra'),
+        'menuCopyZRawFullCanvas': () => copySelectedTiles('zraw_total'),
 
         // --- PASTE (Normal Append) ---
         'menuPasteFull': () => pasteTiles(false, 'full', true),
@@ -662,6 +688,10 @@ function setupEditMenu() {
         'menuPasteZExtra': () => pasteTiles(false, 'z_extra', true),
         'menuPasteImgFullCanvas': () => pasteTiles(false, 'img_total', true),
         'menuPasteZFullCanvas': () => pasteTiles(false, 'z_total', true),
+        'menuPasteZRawMerged': () => pasteTiles(true, 'zraw_merged', false),
+        'menuPasteZRawCell': () => pasteTiles(true, 'zraw_cell', false),
+        'menuPasteZRawExtra': () => pasteTiles(true, 'zraw_extra', false),
+        'menuPasteZRawFullCanvas': () => pasteTiles(true, 'zraw_total', false),
 
         // --- FORCED PASTE (Overwrite) ---
         'menuPasteIntoFull': () => pasteTiles(true, 'full', true),
@@ -677,6 +707,8 @@ function setupEditMenu() {
         'menuGenZ_MirrorVInv': () => generateZDataForSelectedTiles('mirrorv_inv'),
         'menuGenZ_MirrorH': () => generateZDataForSelectedTiles('mirrorh'),
         'menuGenZ_MirrorHInv': () => generateZDataForSelectedTiles('mirrorh_inv'),
+        'menuGenZ_CanonicalFace': () => generateZDataForSelectedTiles('canonical_face'),
+        'menuOpenZDataGenerator': () => da_openZDataGenerator('procedural'),
 
         'menuDelete': () => {
             if (state.tileSelection.size > 0) deleteSelectedTiles();
@@ -701,6 +733,14 @@ function setupEditMenu() {
         'menuLoadZCell': () => triggerFileLoad(true, 'z_cell'),
         'menuLoadZExtra': () => triggerFileLoad(true, 'z_extra'),
         'menuLoadZFullCanvas': () => triggerFileLoad(true, 'z_total'),
+        'menuLoadZRawMerged': () => triggerFileLoad(true, 'zraw_merged'),
+        'menuLoadZRawCell': () => triggerFileLoad(true, 'zraw_cell'),
+        'menuLoadZRawExtra': () => triggerFileLoad(true, 'zraw_extra'),
+        'menuLoadZRawFullCanvas': () => triggerFileLoad(true, 'zraw_total'),
+        'menuSaveZRawMerged': () => saveSelectedTilesToFile('zraw_merged'),
+        'menuSaveZRawCell': () => saveSelectedTilesToFile('zraw_cell'),
+        'menuSaveZRawExtra': () => saveSelectedTilesToFile('zraw_extra'),
+        'menuSaveZRawFullCanvas': () => saveSelectedTilesToFile('zraw_total'),
     };
 
     Object.entries(handlers).forEach(([id, fn]) => {
@@ -842,6 +882,18 @@ function setupViewMenu() {
         },
         'menuModeZData': () => {
             state.visualMode = 'zdata';
+            syncMenuToggles();
+            renderCanvas();
+            updateTilesList();
+        },
+        'menuModeDepthAudit': () => {
+            state.visualMode = 'depth_audit';
+            syncMenuToggles();
+            renderCanvas();
+            updateTilesList();
+        },
+        'menuModeRealZData': () => {
+            state.visualMode = 'real_zdata';
             syncMenuToggles();
             renderCanvas();
             updateTilesList();
@@ -1244,6 +1296,10 @@ const cmMap = {
     'cmCopyZCell': () => copySelectedTiles('z_cell'),
     'cmCopyZExtra': () => copySelectedTiles('z_extra'),
     'cmCopyZFullCanvas': () => copySelectedTiles('z_total'),
+    'cmCopyZRawMerged': () => copySelectedTiles('zraw_merged'),
+    'cmCopyZRawCell': () => copySelectedTiles('zraw_cell'),
+    'cmCopyZRawExtra': () => copySelectedTiles('zraw_extra'),
+    'cmCopyZRawFullCanvas': () => copySelectedTiles('zraw_total'),
     'cmCopyPlaceMerged': () => copySelectedTiles('place_merged'),
     'cmCopyPlaceCell': () => copySelectedTiles('place_cell'),
     'cmCopyPlaceExtra': () => copySelectedTiles('place_extra'),
@@ -1260,6 +1316,10 @@ const cmMap = {
     'cmPasteZCell': () => pasteTiles(false, 'z_cell', true),
     'cmPasteZExtra': () => pasteTiles(false, 'z_extra', true),
     'cmPasteZFullCanvas': () => pasteTiles(false, 'z_total', true),
+    'cmPasteZRawMerged': () => pasteTiles(true, 'zraw_merged', false),
+    'cmPasteZRawCell': () => pasteTiles(true, 'zraw_cell', false),
+    'cmPasteZRawExtra': () => pasteTiles(true, 'zraw_extra', false),
+    'cmPasteZRawFullCanvas': () => pasteTiles(true, 'zraw_total', false),
 
     'cmPasteIntoFull': () => pasteTiles(true, 'full', true),
     'cmPasteIntoOnlyCell': () => pasteTiles(true, 'only_cell', true),
@@ -1275,6 +1335,10 @@ const cmMap = {
     'cmLoadZCell': () => triggerFileLoad(true, 'z_cell'),
     'cmLoadZExtra': () => triggerFileLoad(true, 'z_extra'),
     'cmLoadZFullCanvas': () => triggerFileLoad(true, 'z_total'),
+    'cmLoadZRawMerged': () => triggerFileLoad(true, 'zraw_merged'),
+    'cmLoadZRawCell': () => triggerFileLoad(true, 'zraw_cell'),
+    'cmLoadZRawExtra': () => triggerFileLoad(true, 'zraw_extra'),
+    'cmLoadZRawFullCanvas': () => triggerFileLoad(true, 'zraw_total'),
 
     'cmSaveImgMerged': () => saveSelectedTilesToFile('img_merged'),
     'cmSaveImgCell': () => saveSelectedTilesToFile('img_cell'),
@@ -1284,6 +1348,10 @@ const cmMap = {
     'cmSaveZCell': () => saveSelectedTilesToFile('z_cell'),
     'cmSaveZExtra': () => saveSelectedTilesToFile('z_extra'),
     'cmSaveZFullCanvas': () => saveSelectedTilesToFile('z_total'),
+    'cmSaveZRawMerged': () => saveSelectedTilesToFile('zraw_merged'),
+    'cmSaveZRawCell': () => saveSelectedTilesToFile('zraw_cell'),
+    'cmSaveZRawExtra': () => saveSelectedTilesToFile('zraw_extra'),
+    'cmSaveZRawFullCanvas': () => saveSelectedTilesToFile('zraw_total'),
     'cmSelectAll': () => selectAllTiles(),
     'cmDeselect': () => deselectAllTiles(),
     'cmInvertSelection': () => invertTileSelection(),
@@ -1295,7 +1363,9 @@ const cmMap = {
     'cmGenZ_MirrorV': () => generateZDataForSelectedTiles('mirrorv'),
     'cmGenZ_MirrorVInv': () => generateZDataForSelectedTiles('mirrorv_inv'),
     'cmGenZ_MirrorH': () => generateZDataForSelectedTiles('mirrorh'),
-    'cmGenZ_MirrorHInv': () => generateZDataForSelectedTiles('mirrorh_inv')
+    'cmGenZ_MirrorHInv': () => generateZDataForSelectedTiles('mirrorh_inv'),
+    'cmGenZ_CanonicalFace': () => generateZDataForSelectedTiles('canonical_face'),
+    'cmOpenZDataGenerator': () => da_openZDataGenerator('procedural')
 };
 
 export function initTileContextMenuHandlers() {

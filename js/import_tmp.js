@@ -426,10 +426,10 @@ function updateImportUI() {
     if (tableBody && hasData) {
         // Filter out null tiles so we only show valid data rows
         tableBody.innerHTML = impTmpData.tiles
-            .map((t, i) => ({ t, i }))
-            .filter(item => item.t !== null)
-            .map(({ t, i }) => {
-                const h = t.tileHeader || t.header;
+            .map((tile, i) => ({ tile, i }))
+            .filter(item => item.tile !== null)
+            .map(({ tile, i }) => {
+                const h = tile.tileHeader || tile.header;
                 if (!h) return ''; // skip missing headers
                 return `<tr>
                     <td style="padding: 2px 4px; border: 1px solid #222;">${i}</td>
