@@ -27,6 +27,9 @@ import { PREDEFINED_ZDATA } from './predefined_zdata.js';
 import { isNativeApp, nativeReadFile, nativeGetFileModifiedTime, nativeOpenFileDialog } from './native_bridge.js';
 import { hk_setupPreferencesUI, hk_renderPreferencesUI, hk_stopRecording } from './hotkeys.js';
 import { da_openZDataGenerator } from './depth_audit.js';
+import {
+    uc_checkForUpdates, uc_setCheckOnStartup, uc_syncDesktopUpdateVisibility
+} from './update_checker.js';
 
 
 
@@ -450,34 +453,9 @@ function setupFileMenu() {
     // Open
     const menuOpen = document.getElementById('menuOpen');
     if (menuOpen) {
-        menuOpen.onclick = async () => {
+        menuOpen.onclick = () => {
             closeAllMenus();
-            if (isNativeApp()) {
-                try {
-                    const filters = [
-                        { name: 'All Westwood TMP Files (*.tem, *.sno, *.urb, *.des, *.lun, *.ubn)', extensions: ['tem', 'sno', 'urb', 'des', 'lun', 'ubn'] },
-                        { name: 'Temperate TMP (*.tem)', extensions: ['tem'] },
-                        { name: 'Snow TMP (*.sno)', extensions: ['sno'] },
-                        { name: 'Urban TMP (*.urb)', extensions: ['urb'] },
-                        { name: 'Desert TMP (*.des)', extensions: ['des'] },
-                        { name: 'Lunar TMP (*.lun)', extensions: ['lun'] },
-                        { name: 'New Urban TMP (*.ubn)', extensions: ['ubn'] },
-                        { name: 'All Files (*.*)', extensions: ['*'] }
-                    ];
-                    const paths = await nativeOpenFileDialog({
-                        title: t('dlg_open_tmp_native_title'),
-                        filters,
-                        multiple: true
-                    });
-                    if (paths && paths.length > 0) {
-                        await openNativePaths(paths);
-                    }
-                } catch (err) {
-                    console.error('[Menu Open] Error opening file:', err);
-                }
-            } else {
-                openOpenTmpDialog();
-            }
+            openOpenTmpDialog();
         };
     }
     // Save
@@ -1811,6 +1789,8 @@ export function checkDesktopIntegration() {
         assocCard.style.display = isDesktopApp() ? 'block' : 'none';
     }
 
+    uc_syncDesktopUpdateVisibility();
+
     if (isDesktopApp()) {
         // Hide top-right language selector in desktop app (managed in Preferences)
         const topLangSelector = document.getElementById('langSelector');
@@ -1899,6 +1879,8 @@ export function openPreferencesDialog() {
     if (assocCard) {
         assocCard.style.display = isDesktopApp() ? 'block' : 'none';
     }
+
+    uc_syncDesktopUpdateVisibility();
 
     populateStartupPaletteOptions();
 
@@ -2021,6 +2003,11 @@ export function setupPreferencesDialog() {
                 }
             }
 
+            const cbUpdatesStartup = document.getElementById('cbPrefCheckUpdatesStartup');
+            if (cbUpdatesStartup && isNativeApp()) {
+                uc_setCheckOnStartup(cbUpdatesStartup.checked);
+            }
+
             if (typeof dlg.close === 'function') dlg.close();
             else dlg.removeAttribute('open');
         };
@@ -2055,6 +2042,20 @@ export function setupPreferencesDialog() {
             if (typeof window.setCnCReloadedMode === 'function') {
                 window.setCnCReloadedMode(isEnabled);
             }
+        };
+    }
+
+    const cbUpdatesStartup = document.getElementById('cbPrefCheckUpdatesStartup');
+    if (cbUpdatesStartup) {
+        cbUpdatesStartup.onchange = () => {
+            uc_setCheckOnStartup(cbUpdatesStartup.checked);
+        };
+    }
+
+    const btnPrefCheckUpdates = document.getElementById('btnPrefCheckUpdates');
+    if (btnPrefCheckUpdates) {
+        btnPrefCheckUpdates.onclick = () => {
+            uc_checkForUpdates({ manual: true, source: 'preferences' });
         };
     }
 
@@ -2157,6 +2158,12 @@ export function openAboutDialog() {
     if (badge && typeof APP_VERSION !== 'undefined') {
         badge.textContent = APP_VERSION;
     }
+    const aboutStatus = document.getElementById('aboutUpdateStatus');
+    if (aboutStatus) {
+        aboutStatus.textContent = '';
+        aboutStatus.hidden = true;
+    }
+    uc_syncDesktopUpdateVisibility();
     if (typeof dlg.showModal === 'function') dlg.showModal();
     else dlg.setAttribute('open', '');
 }
@@ -2181,6 +2188,14 @@ export function setupAboutDialog() {
             openExternalUrl('https://github.com/FS-21/Advanced-TMP-Editor');
         };
     }
+
+    const btnCheckUpdates = document.getElementById('btnAboutCheckUpdates');
+    if (btnCheckUpdates) {
+        btnCheckUpdates.onclick = (e) => {
+            e.preventDefault();
+            uc_checkForUpdates({ manual: true, source: 'about' });
+        };
+    }
 }
 
 function setupAboutMenu() {
@@ -2190,6 +2205,15 @@ function setupAboutMenu() {
             e.stopPropagation();
             closeAllMenus();
             openAboutDialog();
+        };
+    }
+
+    const menuCheckUpdates = document.getElementById('menuCheckUpdates');
+    if (menuCheckUpdates) {
+        menuCheckUpdates.onclick = (e) => {
+            e.stopPropagation();
+            closeAllMenus();
+            uc_checkForUpdates({ manual: true, source: 'menu' });
         };
     }
 

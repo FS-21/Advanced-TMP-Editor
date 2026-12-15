@@ -1711,7 +1711,8 @@ export function da_openZDataGenerator(initialTab = 'procedural') {
                         <span>${_daEscapeHtml(t('zgen_live_preview'))}</span>
                     </label>
                 </div>
-                <div class="da-zgen-actions">
+                <div class="da-zgen-actions" style="gap:6px;">
+                    <button type="button" class="da-zgen-cancel" data-da-zgen-cancel style="padding:5px 10px;border-radius:4px;border:1px solid #4a5568;background:#1e293b;color:#cbd5e1;font-size:11.5px;cursor:pointer;">${_daEscapeHtml(t('btn_cancel'))}</button>
                     <button type="button" class="da-zgen-apply" data-da-zgen-apply>${_daEscapeHtml(t('zgen_apply'))}</button>
                 </div>
             </div>
@@ -2013,6 +2014,10 @@ export function da_openZDataGenerator(initialTab = 'procedural') {
     if (closeBtn) {
         closeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
         closeBtn.addEventListener('click', () => da_closeZDataGenerator());
+    }
+    const cancelBtn = pop.querySelector('[data-da-zgen-cancel]');
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => da_closeZDataGenerator());
     }
     if (hdrEl) {
         let dragPtr = null;

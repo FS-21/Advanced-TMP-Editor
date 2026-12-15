@@ -49,6 +49,7 @@ import {
     da_initBindings, da_syncBarUi, da_syncRealZBarUi, da_updateHover, da_clearHover,
     da_handleRealZHover, da_handleRealZLeave, da_handleRealZClick, da_notifyGeneratorRefresh
 } from './depth_audit.js';
+import { uc_initUpdateChecker } from './update_checker.js';
 
 // Toggle UI visibility based on whether project is loaded
 function updateUIState() {
@@ -204,6 +205,7 @@ function init() {
         
         if (typeof initTileContextMenuHandlers === 'function') initTileContextMenuHandlers();
         hk_initHotkeys();
+        uc_initUpdateChecker();
         updatePixelGrid();
         syncMenuToggles();
 

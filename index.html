@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>const APP_VERSION = 'v2.2.0';</script>
+    <script>const APP_VERSION = 'v2.2.1';</script>
     <script>
         window.CnCReloadedMode = (localStorage.getItem('ate_pref_show_cncreloaded') !== '0');
         document.addEventListener("DOMContentLoaded", () => {
@@ -1424,6 +1424,11 @@
                                 style="font-size:11px; display:flex; align-items:center; justify-content:center; filter:none !important;">ℹ️</span><span
                                 data-i18n="menu_about_dialog">About Advanced TMP Editor...</span>
                         </div>
+                        <div id="menuCheckUpdates" class="menu-action" data-i18n-tooltip="tt_menu_check_updates" hidden style="display: none;">
+                            <span class="menu-icon"
+                                style="font-size:11px; display:flex; align-items:center; justify-content:center; filter:none !important;">🔄</span><span
+                                data-i18n="menu_check_updates">Check for Updates...</span>
+                        </div>
                         <div class="menu-divider"></div>
                         <div id="menuGitHub" class="menu-action" data-i18n-tooltip="tt_menu_github">
                             <span class="menu-icon"
@@ -1867,232 +1872,211 @@
         </div>
     </dialog>
 
-    <dialog id="newTmpDialog" class="dialog-modal" style="width: 800px; max-width: 95vw; background: #0f111a;">
-        <h3 style="color: var(--accent); letter-spacing: 1px;" data-i18n="menu_new">CREATE NEW TMP</h3>
+    <dialog id="newTmpDialog" class="dialog-modal dialog-fullscreen">
+        <div class="fs-dialog-header">
+            <h3 class="fs-dialog-title" data-i18n="menu_new">CREATE NEW TMP</h3>
+        </div>
 
-        <div style="display: flex; gap: 15px; height: 450px;">
-            <!-- Left Column: Palette (Fixed 240px width to match Open TMP) -->
-            <div style="width: 240px; display:flex; flex-direction:column; flex-shrink:0;">
-                <div class="analysis-header" data-i18n="dlg_new_shp_step1">1. Load Palette</div>
-                <!-- Palette Menu Dropdown (Shared logic) -->
-                <div class="menu-item palette-selector-menu height-auto" id="menuItemNewPalettes"
-                    style="margin-bottom: 5px;">
-                    <button class="menu-btn"
-                        style="width:100%; text-align:left; display:flex; justify-content:space-between; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg-input); border-radius: 4px; color: var(--accent); font-weight: bold;">
-                        <span data-i18n="btn_select_palette">🎨 SELECT PALETTE</span>
-                        <span class="arrow" style="opacity: 0.5;">▼</span>
-                    </button>
-                    <div class="menu-dropdown" id="newPalettesMenuDropdown"
-                        style="width: 240px; min-width: 240px; margin-top: 2px;">
-                        <!-- Content populated by JS -->
-                    </div>
-                </div>
-                <!-- Box matches Open TMP directly with palette-grid-wrapper -->
-                <div id="newTmpPalPreview" class="palette-grid-wrapper"
-                    style="flex:1; border: 1px solid var(--border); background:#000;">
-                    <!-- Palette Preview Grid -->
-                </div>
-                <div id="newTmpPalInfo" style="font-size: 11px; color: #888; margin-top: 5px; text-align:center;"
-                    data-i18n="msg_default_pal_loaded">
-                    Default Palette loaded.
-                </div>
-                <input type="file" id="fileNewTmpPal" accept=".pal" style="display:none">
-            </div>
-
-            <!-- Right Column: Config -->
-            <div style="flex: 1; display:flex; flex-direction:column;">
-                <div class="analysis-header" data-i18n="dlg_new_config">2. Configuration</div>
-
-                <div
-                    style="background: rgba(45, 55, 72, 0.3); padding: 15px; border-radius: 4px; border: 1px solid var(--border); overflow-y:auto;">
-                    <div style="margin-bottom: 12px;">
-                        <label
-                            style="display:block; margin-bottom:4px; color: var(--accent); font-size:11px; text-transform:uppercase;"
-                            data-i18n="lbl_map_width">Map Width (blocks)</label>
-                        <div class="input-stepper">
-                            <button type="button" class="step-btn">-</button>
-                            <input type="number" id="newTmpBlocksX" class="input-dark input-step" value="1" min="1"
-                                max="4096">
-                            <button type="button" class="step-btn">+</button>
+        <div class="fs-dialog-body">
+            <div class="fs-dialog-columns">
+                <!-- Left Column: Palette -->
+                <div class="fs-col-palette">
+                    <div class="analysis-header" data-i18n="dlg_new_shp_step1">1. Load Palette</div>
+                    <!-- Palette Menu Dropdown (Shared logic) -->
+                    <div class="menu-item palette-selector-menu height-auto" id="menuItemNewPalettes"
+                        style="margin-bottom: 6px;">
+                        <button class="menu-btn"
+                            style="width:100%; text-align:left; display:flex; justify-content:space-between; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg-input); border-radius: 4px; color: var(--accent); font-weight: bold;">
+                            <span data-i18n="btn_select_palette">🎨 SELECT PALETTE</span>
+                            <span class="arrow" style="opacity: 0.5;">▼</span>
+                        </button>
+                        <div class="menu-dropdown" id="newPalettesMenuDropdown"
+                            style="width: 260px; min-width: 260px; margin-top: 2px;">
+                            <!-- Content populated by JS -->
                         </div>
                     </div>
-
-                    <div style="margin-bottom: 12px;">
-                        <label
-                            style="display:block; margin-bottom:4px; color: var(--accent); font-size:11px; text-transform:uppercase;"
-                            data-i18n="lbl_map_height">Map Height (blocks)</label>
-                        <div class="input-stepper">
-                            <button type="button" class="step-btn">-</button>
-                            <input type="number" id="newTmpBlocksY" class="input-dark input-step" value="1" min="1"
-                                max="4096">
-                            <button type="button" class="step-btn">+</button>
-                        </div>
+                    <div id="newTmpPalPreview" class="palette-grid-wrapper fs-palette-grid">
+                        <!-- Palette Preview Grid -->
                     </div>
-
-                    <div style="margin-bottom: 12px;">
-                        <label
-                            style="display:block; margin-bottom:4px; color: var(--accent); font-size:11px; text-transform:uppercase;"
-                            data-i18n="lbl_tile_profile">Tile Profile</label>
-                        <div
-                            style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 4px;">
-                            <label
-                                style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 11px;">
-                                <input type="radio" name="newTmpProfile" value="ra2" checked>
-                                <span data-i18n="prof_ra2">Red Alert 2 (60 x 30)</span>
-                            </label>
-                            <label
-                                style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 11px;">
-                                <input type="radio" name="newTmpProfile" value="ts">
-                                <span data-i18n="prof_ts">Tiberian Sun (48 x 24)</span>
-                            </label>
-                            <label
-                                style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 11px;">
-                                <input type="radio" name="newTmpProfile" value="custom">
-                                <span data-i18n="prof_custom">Custom Isometric (2:1)</span>
-                            </label>
-                        </div>
+                    <div id="newTmpPalInfo" class="fs-palette-info" data-i18n="msg_default_pal_loaded">
+                        Default Palette loaded.
                     </div>
+                    <input type="file" id="fileNewTmpPal" accept=".pal" style="display:none">
+                </div>
 
-                    <div id="newTmpCustomSizeWrap" style="display: none; margin-bottom: 12px; background: rgba(0,0,0,0.18); padding: 10px; border-radius: 4px; border: 1px solid var(--border);">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                            <div>
-                                <label
-                                    style="display:block; margin-bottom:4px; color: var(--accent); font-size:11px; text-transform:uppercase;"
-                                    data-i18n="lbl_cell_width">Cell Width (pixels)</label>
-                                <div class="input-stepper">
-                                    <button type="button" class="step-btn">-</button>
-                                    <input type="number" id="newTmpCustomW" class="input-dark input-step" value="96" min="4" max="4096" step="4">
-                                    <button type="button" class="step-btn">+</button>
+                <!-- Right Column: Config -->
+                <div class="fs-col-main">
+                    <div class="analysis-header" data-i18n="dlg_new_config">2. Configuration</div>
+
+                    <div class="fs-config-scroll">
+                        <div class="fs-config-inner">
+                            <div class="fs-grid-2">
+                                <div>
+                                    <label class="fs-field-label" data-i18n="lbl_map_width">Map Width (blocks)</label>
+                                    <div class="input-stepper">
+                                        <button type="button" class="step-btn">-</button>
+                                        <input type="number" id="newTmpBlocksX" class="input-dark input-step" value="1" min="1"
+                                            max="4096">
+                                        <button type="button" class="step-btn">+</button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="fs-field-label" data-i18n="lbl_map_height">Map Height (blocks)</label>
+                                    <div class="input-stepper">
+                                        <button type="button" class="step-btn">-</button>
+                                        <input type="number" id="newTmpBlocksY" class="input-dark input-step" value="1" min="1"
+                                            max="4096">
+                                        <button type="button" class="step-btn">+</button>
+                                    </div>
                                 </div>
                             </div>
+
                             <div>
-                                <label
-                                    style="display:block; margin-bottom:4px; color: var(--accent); font-size:11px; text-transform:uppercase;"
-                                    data-i18n="lbl_cell_height">Cell Height (pixels)</label>
-                                <div class="input-stepper">
-                                    <button type="button" class="step-btn">-</button>
-                                    <input type="number" id="newTmpCustomH" class="input-dark input-step" value="48" min="2" max="2048" step="2">
-                                    <button type="button" class="step-btn">+</button>
+                                <label class="fs-field-label" data-i18n="lbl_tile_profile">Tile Profile</label>
+                                <div class="fs-profile-group">
+                                    <label class="fs-profile-opt">
+                                        <input type="radio" name="newTmpProfile" value="ra2" checked>
+                                        <span data-i18n="prof_ra2">Red Alert 2 (60 x 30)</span>
+                                    </label>
+                                    <label class="fs-profile-opt">
+                                        <input type="radio" name="newTmpProfile" value="ts">
+                                        <span data-i18n="prof_ts">Tiberian Sun (48 x 24)</span>
+                                    </label>
+                                    <label class="fs-profile-opt">
+                                        <input type="radio" name="newTmpProfile" value="custom">
+                                        <span data-i18n="prof_custom">Custom Isometric (2:1)</span>
+                                    </label>
                                 </div>
                             </div>
+
+                            <div id="newTmpCustomSizeWrap" class="fs-custom-size-wrap" style="display: none;">
+                                <div class="fs-grid-2">
+                                    <div>
+                                        <label class="fs-field-label" data-i18n="lbl_cell_width">Cell Width (pixels)</label>
+                                        <div class="input-stepper">
+                                            <button type="button" class="step-btn">-</button>
+                                            <input type="number" id="newTmpCustomW" class="input-dark input-step" value="96" min="4" max="4096" step="4">
+                                            <button type="button" class="step-btn">+</button>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="fs-field-label" data-i18n="lbl_cell_height">Cell Height (pixels)</label>
+                                        <div class="input-stepper">
+                                            <button type="button" class="step-btn">-</button>
+                                            <input type="number" id="newTmpCustomH" class="input-dark input-step" value="48" min="2" max="2048" step="2">
+                                            <button type="button" class="step-btn">+</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p id="newTmpCustomHint" class="fs-custom-hint" data-i18n="msg_custom_tmp_size_hint">
+                                    Valid 2:1 isometric diamond sizes: 4×2 to 4096×2048 (width multiple of 4, height = width / 2; for example 96×48 or 120×60).
+                                </p>
+                            </div>
+                            <div id="newTmpSizeError" class="fs-size-error" style="display:none;"></div>
+
+                            <div class="fs-hint-box">
+                                <p data-i18n="msg_new_tmp_hint">
+                                    New files start with an empty tile index table. You can save immediately and fill content
+                                    later.
+                                </p>
+                            </div>
                         </div>
-                        <p id="newTmpCustomHint" style="color: #94a3b8; font-size: 10px; margin: 8px 0 0; line-height: 1.4;"
-                            data-i18n="msg_custom_tmp_size_hint">
-                            Valid 2:1 isometric diamond sizes: 4×2 to 4096×2048 (width multiple of 4, height = width / 2; for example 96×48 or 120×60).
-                        </p>
+
+                        <div style="flex:1;"></div>
+
+                        <div class="fs-warning-banner">
+                            ⚠ <span data-i18n="msg_new_shp_warning2">Current unsaved work will be lost.</span>
+                        </div>
                     </div>
-                    <div id="newTmpSizeError" style="display:none; color:#ff6b6b; font-size:11px; margin-bottom:10px; line-height:1.35;"></div>
-
-                    <div
-                        style="background: rgba(0, 255, 170, 0.05); padding: 10px; border-radius: 4px; border: 1px dashed rgba(0, 255, 170, 0.2); margin-top: 10px;">
-                        <p style="color: #a0aec0; font-size: 10px; margin: 0; line-height: 1.4;"
-                            data-i18n="msg_new_tmp_hint">
-                            New files start with an empty tile index table. You can save immediately and fill content
-                            later.
-                        </p>
-                    </div>
-                </div>
-
-                <div style="flex:1;"></div>
-
-                <div
-                    style="background: rgba(255, 204, 0, 0.05); padding: 10px; border-radius: 4px; font-size: 11px; color: #ccaa00; border: 1px solid rgba(255, 204, 0, 0.2);">
-                    ⚠ <span data-i18n="msg_new_shp_warning2">Current unsaved work will be lost.</span>
                 </div>
             </div>
         </div>
 
-        <div class="dialog-footer" style="margin-top: 20px;">
+        <div class="dialog-footer fs-dialog-footer">
             <button id="btnCancelNewTmp" class="btn-cancel" data-i18n="btn_cancel">CANCEL</button>
             <button id="btnCreateNewTmp" class="btn btn-primary" data-i18n="btn_create_tmp" disabled>CREATE TMP</button>
         </div>
     </dialog>
 
+    <dialog id="importTmpDialog" class="dialog-modal dialog-fullscreen">
+        <div class="fs-dialog-header">
+            <h3 class="fs-dialog-title"><span data-i18n="dlg_open_shp_title">OPEN TMP</span>
+                <small class="fs-dialog-title-hint" data-i18n="lbl_shp_format_hint">(TS &amp; RA2, FORMAT 80)</small>
+            </h3>
+        </div>
 
+        <div class="fs-dialog-body">
+            <p data-i18n="msg_open_shp_warning" id="openTmpWarningMsg" class="fs-warning-banner fs-warning-top">
+                ⚠ Opening a TMP file will overwrite the current project. Save your work first if needed.
+            </p>
 
+            <div class="fs-dialog-columns">
+                <!-- Left: Palette Selection -->
+                <div class="fs-col-palette">
+                    <div class="analysis-header" data-i18n="dlg_shp_step1">1. Load Reference Palette</div>
+                    <div class="menu-item palette-selector-menu height-auto" id="menuItemImpPalettes"
+                        style="margin-bottom: 6px;">
+                        <button class="menu-btn"
+                            style="width:100%; text-align:left; display:flex; justify-content:space-between; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg-input); border-radius: 4px; color: var(--accent); font-weight: bold;">
+                            <span data-i18n="btn_select_palette">🎨 SELECT PALETTE</span>
+                            <span class="arrow" style="opacity: 0.5;">▼</span>
+                        </button>
+                        <div class="menu-dropdown" id="impPalettesMenuDropdown"
+                            style="width: 260px; min-width: 260px; margin-top: 2px;">
+                            <!-- Content populated by JS -->
+                        </div>
+                    </div>
+                    <div id="impTmpPalGrid" class="palette-grid-wrapper fs-palette-grid"></div>
+                </div>
 
-    <dialog id="importTmpDialog" class="dialog-modal" style="width: 800px; max-width: 95vw; background: #0f111a;">
-        <h3 style="color: var(--accent); letter-spacing: 1px;"><span data-i18n="dlg_open_shp_title">OPEN TMP</span>
-            <small style="font-size: 0.8em; font-style: italic; opacity: 0.7; font-weight: normal; margin-left: 10px;"
-                data-i18n="lbl_shp_format_hint">(TS
-                & RA2, FORMAT 80)</small>
-        </h3>
-        <p data-i18n="msg_open_shp_warning" id="openTmpWarningMsg"
-            style="color:#ffcc00; font-size:11px; margin-bottom:15px; background: rgba(255, 204, 0, 0.05); padding: 8px; border: 1px solid rgba(255, 204, 0, 0.2);">
-            ⚠ Opening a TMP file will overwrite the current project. Save your work first if needed.
-        </p>
+                <!-- Right: TMP Preview -->
+                <div class="fs-col-main fs-open-main">
+                    <div class="analysis-header" data-i18n="dlg_shp_step2">2. Load TMP File</div>
+                    <div class="fs-open-toolbar">
+                        <button id="btnImpTmpLoadFile" class="btn fs-load-tmp-btn" data-i18n="btn_load_shp">LOAD TMP</button>
+                        <div class="fs-filename-meta">
+                            <span data-i18n="lbl_filename">Filename:</span> <span id="impTmpInfo">-</span>
+                        </div>
+                    </div>
 
-        <div style="display:flex; gap:15px; height:450px;">
-            <!-- Left: Palette Selection -->
-            <div style="flex: 1; display:flex; flex-direction:column;">
-                <div class="analysis-header" data-i18n="dlg_shp_step1">1. Load Reference Palette</div>
-                <div class="menu-item palette-selector-menu height-auto" id="menuItemImpPalettes"
-                    style="margin-bottom: 5px;">
-                    <button class="menu-btn"
-                        style="width:100%; text-align:left; display:flex; justify-content:space-between; padding: 8px 12px; border: 1px solid var(--border); background: var(--bg-input); border-radius: 4px; color: var(--accent); font-weight: bold;">
-                        <span data-i18n="btn_select_palette">🎨 SELECT PALETTE</span>
-                        <span class="arrow" style="opacity: 0.5;">▼</span>
-                    </button>
-                    <div class="menu-dropdown" id="impPalettesMenuDropdown"
-                        style="width: 240px; min-width: 240px; margin-top: 2px;">
-                        <!-- Content populated by JS -->
+                    <div id="impTmpPreviewContainer" class="checkerboard-bg fs-preview-stage">
+                        <canvas id="impTmpCanvas" class="fs-preview-canvas"></canvas>
+                    </div>
+
+                    <!-- Tile Data Table (XCC Style) -->
+                    <div id="impTmpTileDataLog" class="fs-tile-log">
+                        <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                            <thead style="background: #1a202c; position: sticky; top: 0; color: var(--accent);">
+                                <tr>
+                                    <th style="padding: 4px 6px; border: 1px solid #222; width: 48px;"
+                                        data-i18n="lbl_tbl_slot">Slot</th>
+                                    <th style="padding: 4px 6px; border: 1px solid #222;" data-i18n="lbl_tbl_x">X</th>
+                                    <th style="padding: 4px 6px; border: 1px solid #222;" data-i18n="lbl_tbl_y">Y</th>
+                                    <th style="padding: 4px 6px; border: 1px solid #222;" data-i18n="lbl_tbl_height">Height
+                                    </th>
+                                    <th style="padding: 4px 6px; border: 1px solid #222;" data-i18n="lbl_tbl_extra_data">
+                                        Extra Data</th>
+                                    <th style="padding: 4px 6px; border: 1px solid #222;" data-i18n="lbl_tbl_land_type">Land
+                                        Type</th>
+                                    <th style="padding: 4px 6px; border: 1px solid #222;" data-i18n="lbl_tbl_ramp_type">Ramp
+                                        Type</th>
+                                </tr>
+                            </thead>
+                            <tbody id="impTmpTileTableBody">
+                                <tr>
+                                    <td colspan="7" style="text-align: center; padding: 14px; color: #666;"
+                                        data-i18n="msg_no_data_loaded">No data loaded
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
-                <div id="impTmpPalGrid" class="palette-grid-wrapper"></div>
-            </div>
-
-            <!-- Right: TMP Preview -->
-            <div style="flex:2; display:flex; flex-direction:column;">
-                <div class="analysis-header" data-i18n="dlg_shp_step2">2. Load TMP File</div>
-                <button id="btnImpTmpLoadFile" class="btn"
-                    style="width:100%; margin-bottom: 5px; background: #2d3748; color: #fff;"
-                    data-i18n="btn_load_shp">LOAD TMP</button>
-
-                <div style="font-size:12px; color: var(--text-muted); margin-bottom: 5px; font-family: monospace;">
-                    <span data-i18n="lbl_filename">Filename:</span> <span id="impTmpInfo">-</span>
-                </div>
-
-                <div id="impTmpPreviewContainer" class="checkerboard-bg"
-                    style="flex:1; position:relative; display:flex; align-items:center; justify-content:center; border:1px solid var(--border); overflow:hidden; min-height: 250px;">
-                    <canvas id="impTmpCanvas"
-                        style="max-width:100%; max-height:100%; image-rendering:pixelated;"></canvas>
-                </div>
-
-                <!-- Tile Data Table (XCC Style) -->
-                <div id="impTmpTileDataLog"
-                    style="height: 120px; overflow-y: scroll; background: #050505; border: 1px solid #333; margin-top: 5px; font-family: 'Courier New', Courier, monospace; font-size: 11px; color: #00ff00;">
-                    <table style="width: 100%; border-collapse: collapse; text-align: left;">
-                        <thead style="background: #1a202c; position: sticky; top: 0; color: var(--accent);">
-                            <tr>
-                                <th style="padding: 2px 4px; border: 1px solid #222; width: 40px;"
-                                    data-i18n="lbl_tbl_slot">Slot</th>
-                                <th style="padding: 2px 4px; border: 1px solid #222;" data-i18n="lbl_tbl_x">X</th>
-                                <th style="padding: 2px 4px; border: 1px solid #222;" data-i18n="lbl_tbl_y">Y</th>
-                                <th style="padding: 2px 4px; border: 1px solid #222;" data-i18n="lbl_tbl_height">Height
-                                </th>
-                                <th style="padding: 2px 4px; border: 1px solid #222;" data-i18n="lbl_tbl_extra_data">
-                                    Extra Data</th>
-                                <th style="padding: 2px 4px; border: 1px solid #222;" data-i18n="lbl_tbl_land_type">Land
-                                    Type</th>
-                                <th style="padding: 2px 4px; border: 1px solid #222;" data-i18n="lbl_tbl_ramp_type">Ramp
-                                    Type</th>
-                            </tr>
-                        </thead>
-                        <tbody id="impTmpTileTableBody">
-                            <tr>
-                                <td colspan="7" style="text-align: center; padding: 10px; color: #666;"
-                                    data-i18n="msg_no_data_loaded">No data loaded
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Preview info -->
             </div>
         </div>
 
-        <div class="dialog-footer" style="padding-top: 20px;">
+        <div class="dialog-footer fs-dialog-footer">
             <button id="btnCancelImpTmp" class="btn-cancel" style="border: 1px solid #4a5568;"
                 data-i18n="btn_cancel">CANCEL</button>
             <button id="btnConfirmImpTmp" class="btn-download" disabled data-i18n="btn_open">OPEN</button>
@@ -2827,6 +2811,25 @@
                     </label>
                 </div>
             </div>
+
+            <!-- Section: Updates (Desktop Only) -->
+            <div id="prefUpdatesCard" class="uc-pref-card" hidden style="display: none;">
+                <div class="uc-pref-header">
+                    <span data-i18n="lbl_pref_updates">🔄 Updates</span>
+                    <span id="prefUpdatesVersionBadge" class="uc-version-pill">v2.2.1</span>
+                </div>
+                <p class="uc-pref-desc" data-i18n="lbl_pref_updates_desc">
+                    Automatically check GitHub Releases for new desktop versions of Advanced TMP Editor.
+                </p>
+                <label class="uc-pref-check">
+                    <input type="checkbox" id="cbPrefCheckUpdatesStartup" checked>
+                    <span data-i18n="lbl_pref_check_updates_startup">Check for updates on startup</span>
+                </label>
+                <div class="uc-pref-actions">
+                    <button type="button" id="btnPrefCheckUpdates" class="btn uc-pref-check-btn" data-i18n="btn_check_now">Check Now</button>
+                    <span id="prefUpdateStatus" class="uc-pref-status"></span>
+                </div>
+            </div>
         </div>
 
         <!-- Tab Panel: Keyboard Shortcuts -->
@@ -2860,7 +2863,7 @@
                     <h3 style="color: var(--accent); margin: 0; font-size: 16px; letter-spacing: 1px; font-family: monospace;" data-i18n="dlg_about_title">
                         ABOUT ADVANCED TMP EDITOR
                     </h3>
-                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.2.0</span>
+                    <span id="aboutVersionBadge" style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; border: 1px solid #00ff9d; font-size: 11px; font-family: monospace; padding: 1px 7px; border-radius: 4px; font-weight: bold;">v2.2.1</span>
                 </div>
                 <div style="font-size: 12px; color: #a0aec0; margin-top: 4px; font-family: monospace;" data-i18n="lbl_about_subtitle">
                     Advanced TMP Tile Set Editor for Tiberian Sun &amp; Red Alert 2
@@ -2889,13 +2892,23 @@
             <div style="font-size: 12px; color: #a0aec0; margin-bottom: 10px; line-height: 1.4;" data-i18n="lbl_about_github_desc">
                 Check out the official GitHub repository for source code, latest updates, issue reporting, and releases:
             </div>
-            <a id="btnAboutGitHub" href="https://github.com/FS-21/Advanced-TMP-Editor" target="_blank" rel="noopener noreferrer"
-                class="btn btn-download" style="display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; font-size: 13px; font-weight: bold; text-decoration: none; box-sizing: border-box; cursor: pointer; text-align: center; border-radius: 4px;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-                </svg>
-                <span data-i18n="btn_about_github">🌐 View on GitHub / Download Latest Version</span>
-            </a>
+            <div class="uc-about-actions">
+                <a id="btnAboutGitHub" href="https://github.com/FS-21/Advanced-TMP-Editor" target="_blank" rel="noopener noreferrer"
+                    class="btn btn-download uc-about-github-btn">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path>
+                    </svg>
+                    <span data-i18n="btn_about_github">🌐 View on GitHub / Download Latest Version</span>
+                </a>
+                <button type="button" id="btnAboutCheckUpdates" class="btn uc-about-check-btn" hidden style="display: none;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                        <polyline points="21 3 21 9 15 9"></polyline>
+                    </svg>
+                    <span data-i18n="btn_check_updates">Check for Updates</span>
+                </button>
+            </div>
+            <div id="aboutUpdateStatus" class="uc-inline-status" hidden></div>
         </div>
 
         <!-- Footer -->
@@ -2906,6 +2919,51 @@
             <button id="btnCloseAbout" class="btn btn-cancel" style="padding: 7px 22px; font-size: 12px;" data-i18n="btn_close_about">
                 CLOSE
             </button>
+        </div>
+    </dialog>
+
+    <!-- Update Available Dialog (Desktop Only) -->
+    <dialog id="updateAvailableDialog" class="dialog-modal uc-dialog">
+        <div class="uc-dialog-header">
+            <div class="uc-dialog-title-wrap">
+                <span class="uc-dialog-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                </span>
+                <div>
+                    <h3 class="uc-dialog-title" data-i18n="dlg_update_title">UPDATE AVAILABLE</h3>
+                    <div id="ucReleaseSubtitle" class="uc-dialog-subtitle" data-i18n="lbl_update_subtitle">A new desktop version of Advanced TMP Editor is available.</div>
+                </div>
+            </div>
+            <button type="button" id="btnUcCloseX" class="uc-close-x" data-i18n-title="btn_close_about" aria-label="Close">&times;</button>
+        </div>
+
+        <div class="uc-version-row">
+            <div class="uc-version-compare">
+                <span id="ucCurrentVersionBadge" class="uc-ver-badge uc-ver-current">v2.2.1</span>
+                <span class="uc-ver-arrow" aria-hidden="true">&rarr;</span>
+                <span id="ucRemoteVersionBadge" class="uc-ver-badge uc-ver-remote">v2.3.0</span>
+            </div>
+            <span id="ucReleaseDate" class="uc-release-date"></span>
+        </div>
+
+        <div id="ucReleaseName" class="uc-release-name"></div>
+
+        <div class="uc-notes-label" data-i18n="lbl_update_notes">RELEASE NOTES</div>
+        <div id="ucReleaseNotes" class="uc-release-notes"></div>
+
+        <div class="uc-dialog-footer">
+            <div class="uc-footer-left">
+                <button type="button" id="btnUcSkipVersion" class="btn uc-btn-skip" data-i18n="btn_update_skip">Skip This Version</button>
+            </div>
+            <div class="uc-footer-right">
+                <button type="button" id="btnUcLater" class="btn btn-cancel uc-btn-later" data-i18n="btn_update_later">Later</button>
+                <button type="button" id="btnUcOpenRelease" class="btn uc-btn-release" data-i18n="btn_update_open_release">Open Release Page</button>
+                <button type="button" id="btnUcDownloadAsset" class="btn btn-download uc-btn-download" data-i18n="btn_update_download" hidden>Download Update</button>
+            </div>
         </div>
     </dialog>
 

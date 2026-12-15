@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::env;
+use tauri::{Manager, PhysicalPosition, PhysicalSize, Position, Size};
 
 #[tauri::command]
 fn register_file_associations(extensions: Vec<String>) -> Result<String, String> {
@@ -501,6 +502,49 @@ fn main() {
     }
 
     tauri::Builder::default()
+        .setup(|app| {
+            if let Some(win) = app.get_webview_window("main") {
+                let monitor = win
+                    .current_monitor()
+                    .ok()
+                    .flatten()
+                    .or_else(|| win.primary_monitor().ok().flatten());
+
+                if let Some(monitor) = monitor {
+                    let work = monitor.work_area();
+                    let scale = monitor.scale_factor();
+
+                    let desired_w = (1240.0 * scale).round().max(1.0) as u32;
+                    let desired_h = (760.0 * scale).round().max(1.0) as u32;
+
+                    let inner = win.inner_size().unwrap_or(PhysicalSize::new(desired_w, desired_h));
+                    let outer = win.outer_size().unwrap_or(inner);
+                    let frame_w = outer.width.saturating_sub(inner.width);
+                    let frame_h = outer.height.saturating_sub(inner.height);
+
+                    let max_inner_w = work.size.width.saturating_sub(frame_w + 16).max(320);
+                    let max_inner_h = work.size.height.saturating_sub(frame_h + 16).max(240);
+
+                    let clamped_w = desired_w.min(max_inner_w);
+                    let clamped_h = desired_h.min(max_inner_h);
+
+                    let _ = win.set_size(Size::Physical(PhysicalSize::new(clamped_w, clamped_h)));
+
+                    let final_outer = win
+                        .outer_size()
+                        .unwrap_or(PhysicalSize::new(clamped_w + frame_w, clamped_h + frame_h));
+                    let offset_x = ((work.size.width as i32) - (final_outer.width as i32)) / 2;
+                    let offset_y = ((work.size.height as i32) - (final_outer.height as i32)) / 2;
+                    let pos_x = work.position.x + offset_x.max(0);
+                    let pos_y = work.position.y + offset_y.max(0);
+
+                    let _ = win.set_position(Position::Physical(PhysicalPosition::new(pos_x, pos_y)));
+                }
+
+                let _ = win.show();
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             register_file_associations,
             unregister_file_associations,

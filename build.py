@@ -39,6 +39,7 @@ JS_ORDER = [
     'state.js',
     'native_bridge.js',
     'translations.js',
+    'update_checker.js',
     'tmp_format.js',
     'hotkeys.js',
     'history.js',

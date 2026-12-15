@@ -214,10 +214,11 @@ export function initImportTmp(onConfirm) {
         };
     }
 
-    elements.btnCancelImpTmp.onclick = () => {
+    const closeImportDialog = () => {
         stopAnimation();
         elements.importTmpDialog.close();
     };
+    elements.btnCancelImpTmp.onclick = closeImportDialog;
 
     elements.btnConfirmImpTmp.onclick = () => {
         if (onConfirm) onConfirm(impTmpData, impTmpPalette, importPaletteSelectedManually, _lastImpPaletteNodeId);
